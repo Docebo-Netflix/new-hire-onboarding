@@ -2195,7 +2195,7 @@ function pathView11() {
       ${UI.supOpen ? supportForm13() : `<div class="acts9"><button class="btn ghost" data-act="supOpen13">Ask for support</button></div>`}
       ${sup.map((r) => `<p class="meta13">You asked ${esc(WHO13[r.to])}${r.about ? ' about “' + esc(r.about) + '”' : ''} · ${r.status === 'open' ? 'waiting for a reply' : 'answered'}</p>`).join('')}</section>
     <section aria-labelledby="tl13"><h2 class="h3-13" id="tl13">Your 90 days</h2><div class="tl13">${DAY11.map(([k, , l]) => `<div class="tlx13 ${k === st ? 'now' : ['pre', 'w1', 'w24', 'd30', 'd60'].indexOf(k) < ['pre', 'w1', 'w24', 'd30', 'd60'].indexOf(st) ? 'past' : ''}"><b>${esc(l)}</b><span>${esc(STAGE13[k].focus)}</span></div>`).join('')}</div>
-      <details class="all12"><summary><span class="sub9">Everything in your plan</span><span class="meta9">Required tasks always live in My Essentials</span></summary>${pathFor(role, P.needs).map((ph) => `<div class="ph11 ${ph.ph === st ? 'now' : ''}"><div class="phh11"><span class="eyebrow">${esc(ph.when)}</span></div>${ph.items.map((it) => itemHTML11(s, it)).join('')}</div>`).join('')}</details></section>
+      <details class="all12 plan17" ${UI.all12 ? 'open' : ''}><summary><span class="sub9">Everything in your plan</span><span class="meta9">Required tasks always live in My Essentials</span></summary>${pathFor(role, P.needs).map((ph) => `<details class="ph11 ${ph.ph === st ? 'now' : ''}" data-ph="${ph.ph}" ${((UI.phOpen || {})[ph.ph] ?? ph.ph === st) ? 'open' : ''}><summary class="phh11"><span class="eyebrow">${esc(ph.when)}${ph.ph === st ? ' · you are here' : ''}</span><span class="phc17">${ph.items.length} items</span></summary>${ph.items.map((it) => itemHTML11(s, it)).join('')}</details>`).join('')}</details></section>
     <details class="tools13"><summary>Demo and reviewer tools</summary>
       <div class="ctl11"><div><div class="eyebrow">Demo clock · simulates today’s date</div><div class="seg11" role="radiogroup" aria-label="Demo clock">${CLOCK13.map(([d, l]) => `<button role="radio" aria-checked="${n === d}" class="${n === d ? 'on' : ''}" data-act="clock13" data-n="${d}">${l}</button>`).join('')}</div><p class="meta9">Only changes the simulated date. In production, the stage comes from the Workday start date and today’s date; nothing here schedules anything.</p></div>
       <div><div class="eyebrow">Role</div><div class="seg11" role="radiogroup" aria-label="Role">${Object.entries(ROLE11).map(([k, l]) => `<button role="radio" aria-checked="${role === k}" class="${role === k ? 'on' : ''}" data-act="role11" data-k="${k}">${l}</button>`).join('')}</div></div>
@@ -2890,6 +2890,40 @@ wire14();
 APP.actions.toPath17 = () => { if (S().mode === 'guided') gEnter(7); else { location.hash = 'path'; } };
 document.head.insertAdjacentHTML('beforeend', '<style>.seg11 label{line-height:1}.seg11 input[type=radio],.seg11 input[type=checkbox]{margin:0;flex:none;align-self:center;width:16px;height:16px}</style>');
 document.head.insertAdjacentHTML('beforeend', '<style>body.v8 .hero7 .lockup .lk-title{white-space:nowrap;line-height:.86;font-size:min(calc(var(--x)*5),15vw)}body.v9 .hero7 .art.art10{background:linear-gradient(90deg,#000 0,#000 calc(100% - 178vh),rgba(0,0,0,0) calc(100% - 160vh)),url(media/stills/hero_cast.jpg) right center/auto 100% no-repeat,#000}@media (max-width:900px){body.v9 .hero7 .art.art10{background:#000 url(media/stills/hero_cast.jpg) 62% center/cover no-repeat}}body.v9 .hero7 .tex9{opacity:.12}</style>');
+/* demo: remembered open state, hidden reviewer tools, light/dark toggle */
+document.addEventListener('toggle', (e) => { const d = e.target; if (!d.matches) return; if (d.matches('details.plan17')) UI.all12 = d.open; else if (d.matches('details.ph11')) { UI.phOpen = { ...(UI.phOpen || {}), [d.dataset.ph]: d.open }; } }, true);
+{ const _rs = APP.renderShell; APP.renderShell = function () { _rs(); const r = cur7(), on = r === 'path' || r === 'ess', light = on && S().prefs.theme === 'light'; if (light) buildLight17(); document.body.classList.toggle('lt17', light); const m = document.getElementById('main'); if (on && m && !m.querySelector('.theme17')) m.insertAdjacentHTML('afterbegin', `<div class="theme17"><span>Appearance</span><button class="seg17 ${light ? '' : 'on'}" data-act="theme17" data-v="dark" aria-pressed="${!light}">Dark</button><button class="seg17 ${light ? 'on' : ''}" data-act="theme17" data-v="light" aria-pressed="${light}">Light</button></div>`); requestAnimationFrame(redText17); }; }
+function redText17() { if (!document.body.classList.contains('lt17')) return; document.querySelectorAll('#main button,#main .btn,#main a,#main [role=button]').forEach((e) => { const m = getComputedStyle(e).backgroundColor.match(/\d+/g); if (!m) return; const [r, g, b] = m.map(Number); e.classList.toggle('onred17', r > 100 && r - g > 80 && r - b > 60); }); }
+APP.actions.theme17 = (d) => { if (d.v === 'light') buildLight17(); set((s) => { s.prefs.theme = d.v; }); };
+function buildLight17() {
+  if (document.getElementById('light17')) return;
+  const P = ['color', 'background-color', 'border-color', 'border-top-color', 'border-bottom-color', 'border-left-color', 'border-right-color', 'outline-color', 'fill', 'stroke', 'caret-color', 'text-decoration-color'];
+  const flip = (v) => v.replace(/rgba?\(([^)]+)\)/g, (m, a) => { const p = a.split(',').map((x) => parseFloat(x)); const [r, g, b] = p; if (Math.max(r, g, b) - Math.min(r, g, b) > 60) return m; const al = p.length > 3 ? p[3] : 1; return `rgba(${255 - r},${255 - g},${255 - b},${al})`; });
+  const pre = (sel) => sel.split(',').map((x) => { x = x.trim(); if (/^(html|:root)/.test(x) || /theme17|seg17|v2top|rolebar|lt17/.test(x)) return null; const m = x.match(/^body((?:[.#:][\w-]+(?:\([^)]*\))?)*)(.*)$/); if (m) return `body${m[1]}.lt17 #main${m[2]}`; return `body.lt17 #main ${x}`; }).filter(Boolean).join(',');
+  const out = [];
+  const walk = (rules, wrap) => { for (const r of rules) { if (r.cssRules && r.media) { walk(r.cssRules, '@media ' + r.media.mediaText); continue; } if (!r.style || !r.selectorText) continue; const decl = []; for (const k of P) { const v = r.style.getPropertyValue(k); if (v && /rgb/.test(v)) { const f = flip(v); if (f !== v) decl.push(`${k}:${f}`); } } const bg = r.style.getPropertyValue('background'); if (!r.style.getPropertyValue('background-color') && bg && /^rgba?\([^)]*\)$/.test(bg.trim())) { const f = flip(bg); if (f !== bg) decl.push('background:' + f); } if (!decl.length) continue; const sel = pre(r.selectorText); if (!sel) continue; const rule = `${sel}{${decl.join(';')}}`; out.push(wrap ? `${wrap}{${rule}}` : rule); } };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules, ''); } catch (e) {} }
+  const st = document.createElement('style'); st.id = 'light17'; st.textContent = out.join('\n'); document.head.appendChild(st);
+}
+document.head.insertAdjacentHTML('beforeend', `<style>
+.tools13,#main .b11,#main details.rev13{display:none!important}
+.why13 .seg11{margin-bottom:22px!important}
+body.lt17 #main .onred17,body.lt17 #main .onred17 *{color:#fff!important}
+details.ph11>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:14px}
+details.ph11>summary::-webkit-details-marker{display:none}
+details.ph11>summary .eyebrow::before{content:"+";display:inline-block;width:18px;color:#E50914;font-weight:900}
+details.ph11[open]>summary .eyebrow::before{content:"−"}
+details.ph11:not([open]){padding:18px 0}
+.phc17{font-size:13px;color:#8c8c8c}
+.theme17{display:flex;justify-content:flex-end;align-items:center;gap:6px;max-width:1180px;margin:0 auto;padding:18px clamp(20px,5vw,64px) 0;font-size:13px;color:#8c8c8c}
+.theme17 span{margin-right:6px}
+.seg17{background:transparent;border:1px solid #555;color:#e5e5e5;border-radius:999px;padding:6px 14px;font:600 13px/1 var(--nfx);cursor:pointer}
+.seg17.on{background:#fff;color:#000;border-color:#fff}
+body.lt17{background:#fff;color:#141414}
+body.lt17 #main{background:#fff;color:#141414;min-height:100vh}
+body.lt17 #main .streams,body.lt17 #main .tex9{display:none}
+body.lt17 .seg17{border-color:#bbb;color:#141414}body.lt17 .seg17.on{background:#141414;color:#fff;border-color:#141414}
+</style>`);
 
 boot();
 </script>
