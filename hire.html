@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greenlight · New Hire · V4 prototype</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="proto">Prototype · V4 · New hire page · Fictional people and dates · Slack, email and calendar are simulated · Striped boxes are slots for real Netflix video</div>
+<header><div class="wrap bar">
+  <div class="brand" id="brand"></div><span class="who">New hire</span>
+  <nav role="tablist" id="tabs" aria-label="Sections"></nav>
+  <div class="spacer"></div>
+  <button class="pill" data-theme="1" id="themeBtn">Light</button>
+  <a class="pill" href="manager.html" target="_blank" rel="noopener">Open manager page ↗</a>
+</div></header>
+<div class="wrap sim" id="sim" role="group" aria-label="Demo controls"></div>
+<main class="wrap" id="app" tabindex="-1"></main>
+<footer><div class="wrap">Built from the New Hire Onboarding Plan &amp; Checklist V2. Resource names stand in for the live links. People and dates are fictional. The practice scenario is a sample to be replaced with an approved Netflix case.</div></footer>
+<script src="shared.js"></script>
+<script>
+const PULSE=[["clear","Are expectations for your role clear?"],["people","Have you met the people you need?"],["support","Are you getting what you need from your manager?"]];
+const hireMsgs=()=>messages().filter(m=>delivered(m)&&m.to.includes(PR().first));
+
+function viewWaiting(){
+  const pre=BASE_TASKS.filter(t=>t.st==="pre");
+  return `<div class="kicker">${dayLabel(S.day)}</div><h1>Welcome to Netflix, ${esc(PR().first)}.</h1>
+  <p class="lede">${esc(mgrFirst())} is putting together your personal onboarding plan. You'll get an email when it's ready, and it will show up right here.</p>
+  <div class="card"><h3>While you wait: get your tech ready</h3><p class="meta">These come from the “Your Netflix Account” email from N-Tech.</p><ul class="list">${pre.map(t=>`<li><span>${esc(t.t)}<div class="meta">${esc(t.d)}</div></span></li>`).join("")}</ul></div>`;
+}
+
+function viewPath(){
+  const pr=PR(), ci=cur(), st=STAGES[ci], open=openTasks(), n=open[0], rest=open.slice(1,4), mf=mgrFirst();
+  const slip=TOUCH.find(t=>t.with==="mgr"&&S.day-touchDay(t)>=5&&S.day<=touchDay(t)+30&&!held(t.id));
+  const asked=slip&&S.events.some(e=>e.type==="ask"&&e.data.id===slip.id);
+  const logged=TOUCH.filter(t=>t.with==="mgr"&&S.convos[t.id]);
+  const why=n?(n.fromMgr?`${mf} added this to your plan.`:sIdx(n.st)<ci?`It's still open from ${STAGES[sIdx(n.st)].label}, and later steps build on it.`:n.convo?`${n.who==="buddy"?buddyFirst():mf} leads this one.`:`It's the first thing in ${st.label} that the rest depends on.`):"";
+  const pulseOn=S.day>=30&&S.day<=89, low=Object.values(S.hire.pulse).some(x=>x===0);
+  return `${!S.hire.seen?`<div class="card" style="margin-bottom:18px;border-color:var(--red)"><h3>Start here</h3><p><strong>My Path</strong> is what to focus on now. <strong>My Plan</strong> is what ${esc(mf)} wrote for you. <strong>Learn &amp; Practice</strong> is where you try how we work here. <strong>Inbox</strong> shows the Slack messages, emails and invites ${esc(PRODUCT)} sends you. ${esc(mf)} sees your progress and the topics you send, never your private answers.</p><button class="btn sm" data-seen="1">Got it</button></div>`:""}
+  <div class="purpose">My Path answers one question: what should I focus on right now?</div>
+  <div class="kicker">${dayLabel(S.day)} · ${st.label}</div><h1>Hi ${esc(pr.first)}. Here's your focus right now.</h1>
+  <p class="lede">${st.title}. One next step, then the rest of this stage.</p>
+  ${logged.map(t=>`<div class="note">${esc(mf)} logged your <strong>${esc(t.title)}</strong>. ${S.hire.useful[t.id]?"You said it was useful.":`<button class="btn sm ghost" data-useful="${t.id}">It was useful</button>`}</div>`).join("")}
+  ${slip?`<div class="card alert" style="margin:12px 0"><h3>Your ${esc(slip.title)} hasn't happened yet</h3><p>Calendars get busy. It still matters, so here's a way to keep it moving.</p>${asked?`<p class="meta">Sent to ${esc(mf)} on Slack. Nothing else from your plan was shared.</p>`:`<button class="btn sm" data-ask="${slip.id}">Ask ${esc(mf)} for 20 minutes</button>`} <span class="meta">or talk it through with ${esc(buddyFirst())} or ${esc((pr.hrbp||"your HRBP").split(" ")[0])} meanwhile.</span></div>`:""}
+  <div class="focus" style="margin-top:12px">
+   <div class="card next"><div class="kicker">Next step ${n?`<span class="tag ${owner(n)}">${owner(n)==="wait"?"Scheduled":"Your move"}</span>`:""} ${n&&n.fromMgr?`<span class="tag new">From ${esc(mf)}</span>`:""}</div>
+     <h2>${n?esc(n.t):"Nothing open right now"}</h2><p>${n?esc(n.d):"New steps show up as you move through your first six months."}</p>
+     ${n?`<div class="why"><strong>Why now:</strong> ${esc(why)}</div>${n.r?`<p class="meta">Resource: ${esc(n.r)}</p>`:""}`:""}
+     ${n&&owner(n)==="you"&&!n.convo?`<button class="btn" data-done="${n.id}">Mark done</button>`:""}</div>
+   <div class="card"><h3>Also this stage</h3><ul class="list">${rest.map(t=>`<li><span>${esc(t.t)}<div class="meta">${owner(t)==="wait"?"Scheduled":"Your move"}</div></span></li>`).join("")||"<li>Nothing else.</li>"}</ul></div>
+  </div>
+  ${pulseOn?`<h2>Private check-in · about 1 minute</h2><div class="card">${S.hire.pulseDone?`<p>Thanks. Your answers stay with you. ${esc(mf)} only sees that you checked in.</p>${low?`<div class="why">One answer was “Not yet.” ${esc(pr.hrbp||"Your HRBP")} is a good sounding board. Nothing is passed on unless you choose to.</div>`:""}`:`${PULSE.map(([k,q])=>`<div>${q}</div><div class="scale" role="group" aria-label="${q}">${["Not yet","Getting there","Yes"].map((l,i)=>`<button data-pulse="${k}:${i}" aria-pressed="${S.hire.pulse[k]===i}">${l}</button>`).join("")}</div>`).join("")}<button class="btn sm" data-pulsedone="1" ${Object.keys(S.hire.pulse).length<3?"disabled":""}>Done</button>`}<p class="meta">Proposed. Private answers, group results only for groups of 5 or more, pending privacy review.</p></div>`:""}
+  ${st.id==="month23"||st.id==="capstone"?`<h2>Coming up: NEC Capstone</h2><div class="grid2"><div>${slot("V4")}</div><div class="card"><h3>Before you go</h3><p>Pick one real decision from your team to talk through with colleagues from across Netflix.</p></div></div>`:""}
+  <h2>Your six months</h2><div class="rail">${STAGES.map((s,i)=>`<div class="stage ${i<ci?"past":i===ci?"now":""}"><div class="s">${s.label}</div><div>${s.title}</div></div>`).join("")}</div>
+  <details style="margin-top:16px"><summary style="cursor:pointer;font-weight:700">Everything in your plan (${planTasks().length} steps)</summary>
+  ${STAGES.map(s=>{const ts=planTasks().filter(t=>t.st===s.id);if(!ts.length)return"";const later=sIdx(s.id)>ci;return `<div class="card ${later?"locked":""}" style="margin-top:12px"><h3>${s.label}${later?" · later":""}</h3><ul class="list">${ts.map(t=>`<li><button class="check" ${later||t.convo?"disabled":""} aria-pressed="${done(t)}" data-toggle="${t.id}" aria-label="Mark ${esc(t.t)} done"></button><span class="${done(t)?"done-t":""}">${esc(t.t)} ${t.fromMgr?`<span class="tag new">From ${esc(mf)}</span>`:""}<div class="meta">${esc(t.d)}</div></span></li>`).join("")}</ul></div>`}).join("")}</details>`;
+}
+
+function viewPlan(){
+  const p=P(), pr=PR(), mf=mgrFirst();
+  return `<div class="purpose">Written for you by ${esc(pr.manager)}. You'll talk it through on Day One.</div>
+  <div class="kicker">My Plan${p.version>1?` · updated ${fmt(dateFor(p.updatedDay))}`:""}</div><h1>From ${esc(mf)}</h1>
+  <div class="card" style="font-size:18px;border-left:4px solid var(--red)">${esc(p.welcome)}<div class="meta" style="margin-top:8px">${esc(pr.manager)}</div></div>
+  <div class="grid2" style="margin-top:16px"><div class="card"><h3>How your role makes an impact</h3><ul class="list">${p.expectations.filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+  <div class="card"><h3>Your first priorities</h3><ul class="list">${p.priorities.filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></div>
+  <h2>Resources ${esc(mf)} picked for you</h2><div class="grid3">${p.resources.map(r=>`<div class="card"><h3>${esc(r)}</h3><p class="meta">Opens on the NEC Onboarding Hub</p></div>`).join("")||`<p class="meta">None yet.</p>`}</div>
+  <h2>Ask ${esc(mf)} something</h2><div class="card"><label for="q" style="margin-top:0">Goes to ${esc(mf)} as a Slack message (simulated)</label><textarea id="q" placeholder="For example: Which projects should I read up on first?"></textarea><p><button class="btn sm" data-q="1">Send</button></p></div>`;
+}
+
+function viewLearn(){
+  const picked=S.hire.pick!==null, sentT=S.events.filter(e=>e.type==="topic").map(e=>e.data.id), mf=mgrFirst();
+  return `<div class="purpose">Learn &amp; Practice answers: how do we actually work here?</div>
+  <div class="kicker">Learn &amp; Practice</div><h1>See it, try it, use it.</h1>
+  <p class="lede">Short episodes built on real Netflix decisions. Nothing here is graded or shared.</p>${slot("V1")}
+  <h2>This month's episode</h2><div class="grid3">
+   <div class="card"><div class="kicker">Episode 1</div><h3>Watch: a real call</h3>${slot("V2")}</div>
+   <div class="card"><div class="kicker">Episode 2</div><h3>Practice: make the call</h3><p class="meta">Sample scenario (fictional). To be replaced with an approved Netflix case.</p>
+     <p>Your team can ship on the agreed date with a known rough edge, or slip a week. A partner team is counting on the date.</p>
+     ${["Ship on time and tell partners about the rough edge","Slip a week and explain why","Ask your manager to decide"].map((c,i)=>`<button class="choice" data-pick="${i}" aria-pressed="${S.hire.pick===i}">${c}</button>`).join("")}
+     ${picked?`<p class="meta">There's no single right answer. Here's what happened in the real case:</p>${slot("V3")}`:""}</div>
+   <div class="card ${picked?"":"locked"}"><div class="kicker">Episode 3</div><h3>Use it at work</h3><p class="meta">${picked?`Send ${esc(mf)} a topic for your next 1:1. ${esc(mf)} sees the topic, never your answers.`:"Opens after you make the call."}</p>
+     ${picked?TOPICS.map(t=>`<button class="choice" data-topic="${t.id}" aria-pressed="${sentT.includes(t.id)}">${sentT.includes(t.id)?"Sent: ":""}${t.t}</button>`).join(""):""}</div>
+  </div>`;
+}
+
+function viewPeople(){
+  const pr=PR(), mf=mgrFirst();
+  const people=[{n:pr.manager,r:"Your manager",w:"Priorities, feedback, how you like to work."},pr.buddy&&{n:pr.buddy,r:"Onboarding buddy",w:`The everyday questions you might not bring to ${mf}.`},pr.hrbp&&{n:pr.hrbp,r:"HR Business Partner",w:"Culture stories, coaching through change, support if an issue comes up."}]
+   .concat(P().colleagues.filter(c=>c.n).map(c=>({n:c.n,r:c.r,w:c.why,tag:`${mf} suggested · ${c.when}`})))
+   .concat([{n:"Employee Services",r:"Any non-tech question",w:"Benefits, retirement, leaves, Workday."},{n:"N-Tech",r:"Tech help",w:"#ntech-help in Slack."}]).filter(Boolean);
+  const show=S.hire.morePeople?people:people.slice(0,3);
+  return `<div class="purpose">Your People answers: who is my system of support?</div><div class="kicker">Your People</div><h1>Who helps you, and when.</h1>
+  <div class="grid2">${show.map(p=>`<div class="card row"><div class="av">${esc(p.n.split(" ").map(x=>x[0]).join("").slice(0,2))}</div><div><h3>${esc(p.n)}</h3><div class="meta">${esc(p.r)}</div><div>${esc(p.w)}</div>${p.tag?`<span class="tag new">${esc(p.tag)}</span>`:""}</div></div>`).join("")}</div>
+  ${people.length>3?`<button class="linkbtn" data-more="1" aria-expanded="${S.hire.morePeople}">${S.hire.morePeople?"Show fewer":"+ Show "+(people.length-3)+" more"}</button>`:""}
+  <h2>What helped other new hires</h2>${slot("V5")}`;
+}
+
+function viewInbox(){
+  const ms=hireMsgs().slice().reverse(), first=PR().first;
+  const cal=messages().filter(m=>m.ch==="cal"&&m.to.includes(first));
+  return `<div class="purpose">What ${esc(PRODUCT)} sends you. Simulated: in production these arrive in Slack, email and your calendar.</div>
+  <div class="kicker">Inbox</div><h1>Messages and invites</h1>
+  <div class="grid2"><div class="stack">${ms.map(m=>msgCard(m,false)).join("")||`<p class="meta">Nothing yet.</p>`}</div>
+  <div class="card"><h3>On your calendar</h3><ul class="list">${cal.map(m=>`<li><span class="tag cal">Invite</span><span>${esc(m.subject)}<div class="meta">${fmt(dateFor(m.when))}, ${m.touch.time}</div></span></li>`).join("")||"<li>No invites yet.</li>"}</ul>
+  ${cal.length?`<button class="btn sm" data-ics="1">Download my invites (.ics)</button><p class="meta">A real calendar file with the fictional dates.</p>`:""}</div></div>`;
+}
+
+function render(){
+  document.documentElement.dataset.theme=S.theme;
+  document.getElementById("brand").innerHTML=esc(PRODUCT.toUpperCase())+"<small>Onboarding</small>";
+  document.getElementById("themeBtn").textContent=S.theme==="dark"?"Light":"Dark";
+  document.getElementById("sim").innerHTML=simBar();
+  const tabs=document.getElementById("tabs"), app=document.getElementById("app");
+  if(!sent()){ tabs.innerHTML=""; app.innerHTML=viewWaiting(); return; }
+  if(S.hire.viewedDay==null){ S.hire.viewedDay=S.day; logEvent("viewed"); save(); }
+  const n=hireMsgs().length;
+  tabs.innerHTML=[["path","My Path"],["plan","My Plan"],["learn","Learn & Practice"],["people","Your People"],["inbox","Inbox"+(n?`<span class="badge">${n}</span>`:"")]].map(([k,l])=>`<button role="tab" data-hview="${k}" aria-selected="${S.hireView===k}">${l}</button>`).join("");
+  app.innerHTML=({path:viewPath,plan:viewPlan,learn:viewLearn,people:viewPeople,inbox:viewInbox})[S.hireView]();
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b||b.disabled) return; const D=b.dataset;
+  if(commonClick(D)){}
+  else if(D.hview) S.hireView=D.hview;
+  else if(D.seen) S.hire.seen=true;
+  else if(D.done) S.hire.done[D.done]=true;
+  else if(D.toggle){ const t=planTasks().find(x=>x.id===D.toggle); S.hire.done[D.toggle]=!done(t); }
+  else if(D.useful) S.hire.useful[D.useful]=true;
+  else if(D.ask){ const t=TOUCH.find(x=>x.id===D.ask); logEvent("ask",{id:t.id,t:t.title}); }
+  else if(D.pulse){ const [k,v]=D.pulse.split(":"); S.hire.pulse[k]=+v; }
+  else if(D.pulsedone){ S.hire.pulseDone=true; logEvent("pulse"); }
+  else if(D.pick!==undefined) S.hire.pick=+D.pick;
+  else if(D.topic){ if(!S.events.some(x=>x.type==="topic"&&x.data.id===D.topic)) logEvent("topic",{id:D.topic,t:TOPICS.find(x=>x.id===D.topic).t}); }
+  else if(D.more) S.hire.morePeople=!S.hire.morePeople;
+  else if(D.q){ const q=document.getElementById("q").value.trim(); if(!q) return; logEvent("question",{q}); }
+  else if(D.ics){ downloadIcs("my-onboarding-invites.ics",m=>m.to.includes(PR().first)); return; }
+  else return;
+  save(); render();
+});
+onSync(render);
+render();
+</script>
+</body>
+</html>

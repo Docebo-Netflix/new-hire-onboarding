@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greenlight · Hiring Manager · V4 prototype</title>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="proto">Prototype · V4 · Hiring manager page · Fictional people and dates · Slack, email and calendar are simulated, nothing is sent</div>
+<header><div class="wrap bar">
+  <div class="brand" id="brand"></div><span class="who">Hiring manager</span>
+  <nav role="tablist" id="tabs" aria-label="Manager sections"></nav>
+  <div class="spacer"></div>
+  <button class="pill" data-theme="1" id="themeBtn">Light</button>
+  <a class="pill" href="hire.html" target="_blank" rel="noopener">Open new hire page ↗</a>
+</div></header>
+<div class="wrap sim" id="sim" role="group" aria-label="Demo controls"></div>
+<main class="wrap" id="app" tabindex="-1"></main>
+<footer><div class="wrap">Built from the Hiring Manager Onboarding Guide and the New Hire Onboarding Plan &amp; Checklist V2. Jordan, Maya, Sam, Priya, Lena and Omar are fictional. Every Slack message, email and calendar invite here is a simulation shown for review.</div></footer>
+<script src="shared.js"></script>
+<script>
+const STEPS=["About your hire","Welcome and priorities","People and resources","Touchpoints","Review and send"];
+const v=(p)=>esc(getPath(S,p));
+const field=(lab,p,type="text")=>`<label for="${p}">${lab}</label><input type="${type}" id="${p}" data-bind="${p}" value="${v(p)}">`;
+
+function stepAbout(){
+  const pr=PR(), tpl=TEMPLATES[P().template];
+  return `<div class="grid2"><div class="card">
+    <h3>Your new hire</h3>
+    <div class="grid2">${field("First name","plan.profile.first")}${field("Last name","plan.profile.last")}</div>
+    ${field("Role","plan.profile.role")}${field("Team","plan.profile.team")}
+    <label>Start date</label><div>${fmt(dateFor(1))} <span class="meta">(fictional, from Workday in production)</span></div>
+    <label for="loc">Where they'll work</label><select id="loc" data-bindsel="plan.profile.location"><option value="office" ${pr.location==="office"?"selected":""}>In an office</option><option value="remote" ${pr.location==="remote"?"selected":""}>Remote</option></select>
+  </div><div class="card">
+    <h3>Start from a template</h3><p class="meta">Templates add the right steps for the person. You can change anything after.</p>
+    ${Object.entries(TEMPLATES).map(([k,t])=>`<button class="choice" data-tpl="${k}" aria-pressed="${P().template===k}"><strong>${t.label}</strong>${t.add.length?`<div class="meta">Adds: ${t.add.map(a=>esc(a.t)).join("; ")}</div>`:`<div class="meta">The standard plan.</div>`}</button>`).join("")}
+    ${tpl.tip?`<div class="why">${esc(tpl.tip)}</div>`:""}
+  </div></div>
+  <h2>How other managers prepare</h2><div class="grid2"><div>${slot("V6")}</div><div class="card"><h3>From the Hiring Manager Guide</h3><ul class="list">${["Build on what you know about your new hire.","Share context generously.","Give feedback early and directly.","Help them build their network.","Learn and adapt along the way."].map(x=>`<li>${x}</li>`).join("")}</ul></div></div>`;
+}
+function listEditor(key,label,max,hint){
+  const arr=P()[key];
+  return `<div class="card"><h3>${label}</h3><p class="meta">${hint}</p>${arr.map((x,i)=>`<div class="inline" style="margin:8px 0"><input type="text" aria-label="${label} ${i+1}" data-bind="plan.${key}.${i}" value="${esc(x)}"><button class="btn sm ghost" data-del="${key}:${i}" aria-label="Remove">✕</button></div>`).join("")}${arr.length<max?`<button class="linkbtn" data-addrow="${key}">+ Add</button>`:""}</div>`;
+}
+function stepRole(){
+  return `<div class="card"><label for="welcome" style="margin-top:0"><strong>Welcome note</strong> · ${esc(PR().first)} sees this first, and it goes out in the welcome email</label><textarea id="welcome" data-bind="plan.welcome">${esc(P().welcome)}</textarea></div>
+  <div class="grid2" style="margin-top:16px">${listEditor("expectations","Role expectations",5,"3 to 5 ways their role makes an impact.")}${listEditor("priorities","First priorities",3,"2 to 3 things to focus on in the first 30 days.")}</div>`;
+}
+function stepPeople(){
+  const cols=P().colleagues, cus=P().custom;
+  return `<div class="grid2"><div class="card"><h3>Support</h3>${field("Onboarding buddy","plan.profile.buddy")}${field("HR Business Partner","plan.profile.hrbp")}<p class="meta">${esc((TEMPLATES[P().template].tip)||"Pick someone who knows the team and can make time across the first 90 days.")}</p></div>
+  <div class="card"><h3>Resources I've picked for you</h3>${RESOURCE_PICKS.map(r=>`<label class="inline"><input type="checkbox" data-res="${esc(r)}" ${P().resources.includes(r)?"checked":""}> ${esc(r)}</label>`).join("")}</div></div>
+  <h2>Stunning colleagues to meet</h2>
+  ${cols.map((c,i)=>`<div class="card" style="margin-bottom:10px"><div class="grid3">${field("Name",`plan.colleagues.${i}.n`)}${field("Title",`plan.colleagues.${i}.r`)}<div><label for="w${i}">When</label><select id="w${i}" data-bindsel="plan.colleagues.${i}.when">${["Week 1–2","Week 3–4"].map(w=>`<option ${c.when===w?"selected":""}>${w}</option>`).join("")}</select></div></div>${field("Why they should meet","plan.colleagues."+i+".why")}<button class="linkbtn" data-del="colleagues:${i}">Remove</button></div>`).join("")}
+  ${cols.length<8?`<button class="linkbtn" data-addrow="colleagues">+ Add a colleague</button>`:""}
+  <h2>Anything else for their plan</h2>
+  ${cus.map((c,i)=>`<div class="inline" style="margin:8px 0"><input type="text" aria-label="Step ${i+1}" data-bind="plan.custom.${i}.t" value="${esc(c.t)}"><select aria-label="When" data-bindsel="plan.custom.${i}.st" style="max-width:200px">${STAGES.slice(1).map(s=>`<option value="${s.id}" ${c.st===s.id?"selected":""}>${s.label}</option>`).join("")}</select><button class="btn sm ghost" data-del="custom:${i}" aria-label="Remove">✕</button></div>`).join("")}
+  <button class="linkbtn" data-addrow="custom">+ Add a step</button>`;
+}
+function stepTouch(){
+  return `<p class="lede">These go out automatically once you send the plan. Pick how each one reaches people. In this prototype they're simulated and listed in Outbox.</p>
+  <table><tr><th>Touchpoint</th><th>When</th><th>Calendar invite</th><th>Slack</th><th>Email</th></tr>
+  ${TOUCH.map(t=>{const c=P().touch[t.id];const box=(k,dis)=>`<input type="checkbox" aria-label="${k} for ${t.title}" data-touch="${t.id}:${k}" ${c[k]?"checked":""} ${dis?"disabled":""}>`;return `<tr><td><strong>${esc(t.title)}</strong><div class="meta">${t.with==="buddy"?"Your hire + buddy":t.with==="mgr"?"Your hire + you":"Your hire"}</div></td><td>${fmt(dateFor(touchDay(t)))}${t.time?", "+t.time:""}<div class="meta">${dayLabel(t.day)}</div></td><td>${box("cal",!t.time)}</td><td>${box("slack",t.with==="none")}</td><td>${box("email")}</td></tr>`}).join("")}</table>
+  <p class="meta">Slack reminders to you include a question to ask, from the Hiring Manager Guide.</p>`;
+}
+function stepReview(){
+  const ms=messages(), pr=PR(); const willSend=sentPreview();
+  return `<div class="grid2"><div class="card stack"><h3>${esc(pr.first)}'s plan at a glance</h3>
+    <div><strong>Template:</strong> ${TEMPLATES[P().template].label}</div>
+    <div><strong>Steps in the plan:</strong> ${planTasks().length}, from the Toolkit plus ${P().colleagues.filter(c=>c.n).length+P().custom.filter(c=>c.t).length} you added</div>
+    <div><strong>People:</strong> ${esc(pr.buddy||"no buddy yet")} (buddy), ${esc(pr.hrbp||"no HRBP yet")} (HRBP), ${P().colleagues.filter(c=>c.n).map(c=>esc(c.n)).join(", ")||"no colleagues yet"}</div>
+    <div><strong>Touchpoints:</strong> ${TOUCH.filter(t=>Object.values(P().touch[t.id]).some(Boolean)).length} scheduled</div>
+    ${!pr.buddy?`<div class="why">No buddy yet. The Guide suggests choosing one before Day One.</div>`:""}
+  </div><div class="card"><h3>What happens when you send</h3><ul class="list">
+    <li><span class="tag email">Email</span><span>${esc(pr.first)} gets the welcome email with your note.</span></li>
+    <li><span class="tag cal">Calendar</span><span>${willSend.cal} invites go on calendars.</span></li>
+    <li><span class="tag slack">Slack</span><span>${willSend.slack} Slack messages are scheduled, including reminders to you.</span></li></ul>
+    <p class="meta">Simulated. Nothing leaves this browser.</p>
+    <button class="btn" data-send="1">${sent()?"Send update to "+esc(pr.first):"Send plan to "+esc(pr.first)}</button>
+    ${sent()?`<p class="meta">Sent on ${fmt(dateFor(P().sentDay))}${P().version>1?` · updated ${P().version-1} time${P().version>2?"s":""}`:""}.</p>`:""}
+  </div></div>`;
+}
+function sentPreview(){ let cal=0,slack=0; TOUCH.forEach(t=>{const c=P().touch[t.id]; if(c.cal&&t.time)cal++; if(c.slack&&t.with==="mgr")slack++; if(c.slack&&t.with!=="none")slack++;}); if(PR().buddy)slack++; return {cal,slack}; }
+
+function viewBuild(){
+  const st=S.mgrStep;
+  return `<div class="purpose">Build a personal plan from the Toolkit, then send it. It shows up on your new hire's page.</div>
+  <div class="kicker">Plan builder</div><h1>${sent()?"Update":"Build"} ${esc(PR().first)}'s onboarding plan</h1>
+  <div class="steps" role="list">${STEPS.map((s,i)=>`<button role="listitem" data-step="${i}" ${i===st?'aria-current="step"':""} class="${i<st?"ok":""}">${i+1}. ${s}</button>`).join("")}</div>
+  ${[stepAbout,stepRole,stepPeople,stepTouch,stepReview][st]()}
+  <p style="margin-top:20px">${st>0?`<button class="btn ghost" data-step="${st-1}">Back</button> `:""}${st<4?`<button class="btn" data-step="${st+1}">Next: ${STEPS[st+1]}</button>`:""}</p>`;
+}
+
+function viewTrack(){
+  const pr=PR(), ci=cur(), st=STAGES[ci], ts=planTasks();
+  if(!sent()) return `<div class="kicker">Track</div><h1>Nothing to track yet</h1><p class="lede">Send ${esc(pr.first)}'s plan first. You'll see progress, conversations and the topics they want to discuss here.</p><button class="btn" data-mview="build">Go to the plan builder</button>`;
+  const asks=S.events.filter(e=>e.type==="ask"), topics=S.events.filter(e=>e.type==="topic"), qs=S.events.filter(e=>e.type==="question");
+  const next=TOUCH.filter(t=>t.with==="mgr"&&!held(t.id)&&touchDay(t)>=S.day-10)[0];
+  return `<div class="purpose">${esc(pr.first)}'s plan, shared. You see progress and topics, never private answers.</div>
+  <div class="kicker">${dayLabel(S.day)} · ${st.label}</div><h1>${esc(pr.first)} ${esc(pr.last)}</h1>
+  <p class="lede">${esc(pr.role)}, ${esc(pr.team)} · ${S.hire.viewedDay!=null?`Opened the plan on ${fmt(dateFor(S.hire.viewedDay))}`:"Hasn't opened the plan yet"}</p>
+  ${asks.map(e=>`<div class="card alert" style="margin-bottom:12px"><h3>${esc(pr.first)} asked for 20 minutes</h3><p class="meta">For the ${esc(e.data.t)}. Sent to you on Slack ${fmt(dateFor(e.day))}.</p></div>`).join("")}
+  ${S.hire.pulseDone?`<div class="note">${esc(pr.first)} completed the private Day 30 check-in. The answers stay with them.</div>`:""}
+  <div class="grid2"><div class="card"><h3>Your part this stage</h3><ul class="list">${MGR_GUIDE[st.id].map(x=>`<li>${esc(x)}</li>`).join("")}</ul>${next?`<div class="why"><strong>Next conversation:</strong> ${esc(next.title)}, ${fmt(dateFor(touchDay(next)))}.<br>A question to ask: “${esc(next.ask)}”</div>`:""}</div>
+  <div class="card"><h3>Conversations</h3><ul class="list">${TOUCH.filter(t=>t.with==="mgr").map(t=>{const ready=S.day>=touchDay(t);return `<li><span class="grow">${esc(t.title)}<div class="meta">${fmt(dateFor(touchDay(t)))} · ${held(t.id)?(S.hire.useful[t.id]?`Held · ${esc(pr.first)} found it useful`:"Held"):ready?"Not logged yet":"Coming up"}</div></span>${ready&&!held(t.id)?`<button class="btn sm" data-log="${t.id}">Log as held</button>`:""}</li>`}).join("")}</ul></div></div>
+  <div class="grid2" style="margin-top:16px"><div class="card"><h3>From ${esc(pr.first)}</h3>${topics.length||qs.length?`<ul class="list">${topics.map(e=>`<li><span class="tag new">Topic</span><span>${esc(e.data.t)}</span></li>`).join("")}${qs.map(e=>`<li><span class="tag new">Question</span><span>${esc(e.data.q)}</span></li>`).join("")}</ul>`:`<p class="meta">Nothing yet. Topics and questions show here and in Slack.</p>`}</div>
+  <div class="card"><h3>Progress</h3><table><tr><th>Stage</th><th>Done</th></tr>${STAGES.map((s,i)=>{const x=ts.filter(t=>t.st===s.id);if(!x.length)return"";return `<tr><td>${s.label}</td><td>${i>ci?"Later":x.filter(done).length+" of "+x.length}</td></tr>`}).join("")}</table></div></div>`;
+}
+
+function viewOutbox(){
+  const ms=messages();
+  return `<div class="purpose">Everything ${esc(PRODUCT)} would send for you. Simulated: nothing here was sent.</div>
+  <div class="kicker">Outbox</div><h1>Slack, email and calendar</h1>
+  ${!ms.length?`<p class="lede">Nothing yet. Messages are created when you send the plan.</p>`:`
+  <p><button class="btn sm" data-ics="1">Download all calendar invites (.ics)</button> <span class="meta">A real calendar file with the fictional dates, so you can see how invites would look.</span></p>
+  <div class="grid2"><div class="stack"><h3>Already out (as of ${fmt(dateFor(S.day))})</h3>${ms.filter(delivered).map(m=>msgCard(m,true)).join("")||`<p class="meta">None yet.</p>`}</div>
+  <div class="stack"><h3>Scheduled</h3>${ms.filter(m=>!delivered(m)).map(m=>msgCard(m,true)).join("")||`<p class="meta">None.</p>`}</div></div>`}`;
+}
+
+function render(){
+  document.documentElement.dataset.theme=S.theme;
+  document.getElementById("brand").innerHTML=esc(PRODUCT.toUpperCase())+"<small>Onboarding</small>";
+  document.getElementById("themeBtn").textContent=S.theme==="dark"?"Light":"Dark";
+  const fromHire=S.events.filter(e=>["topic","ask","question"].includes(e.type)).length;
+  document.getElementById("tabs").innerHTML=[["build","Plan builder"],["track","Track "+esc(PR().first)+(fromHire?`<span class="badge">${fromHire}</span>`:"")],["outbox","Outbox"]].map(([k,l])=>`<button role="tab" data-mview="${k}" aria-selected="${S.mgrView===k}">${l}</button>`).join("");
+  document.getElementById("sim").innerHTML=simBar();
+  document.getElementById("app").innerHTML=({build:viewBuild,track:viewTrack,outbox:viewOutbox})[S.mgrView]();
+}
+document.addEventListener("input",e=>{const p=e.target.dataset.bind; if(p){ setPath(S,p,e.target.value); save(); }});
+document.addEventListener("change",e=>{
+  const t=e.target, D=t.dataset;
+  if(D.bindsel){ setPath(S,D.bindsel,t.value); }
+  else if(D.res){ const r=D.res, a=P().resources; P().resources=t.checked?a.concat(r):a.filter(x=>x!==r); }
+  else if(D.touch){ const [id,k]=D.touch.split(":"); P().touch[id][k]=t.checked; }
+  else return;
+  save(); render();
+});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b||b.disabled) return; const D=b.dataset;
+  if(commonClick(D)){}
+  else if(D.mview) S.mgrView=D.mview;
+  else if(D.step!==undefined) S.mgrStep=+D.step;
+  else if(D.tpl) P().template=D.tpl;
+  else if(D.addrow){ const k=D.addrow; P()[k].push(k==="colleagues"?{n:"",r:"",why:"",when:"Week 1–2"}:k==="custom"?{t:"",st:"week1"}:""); }
+  else if(D.del){ const [k,i]=D.del.split(":"); P()[k].splice(+i,1); }
+  else if(D.send){ const p=P(); if(!sent()){ p.status="sent"; p.sentDay=S.day; p.version=1; logEvent("sent"); } else { p.version++; p.updatedDay=S.day; logEvent("updated"); } S.mgrView="outbox"; }
+  else if(D.log){ S.convos[D.log]=true; logEvent("logged",{t:TOUCH.find(x=>x.id===D.log).title}); }
+  else if(D.ics){ downloadIcs("greenlight-onboarding-invites.ics"); return; }
+  else return;
+  save(); render();
+});
+onSync(render);
+render();
+</script>
+</body>
+</html>
