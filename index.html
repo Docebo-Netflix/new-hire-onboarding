@@ -3,62 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Greenlight · V5 prototype · Start</title>
-<link rel="stylesheet" href="shared.css">
+<title>Greenlight · V6.1 working copy</title>
+<link rel="stylesheet" href="css/app.css">
 <style>
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;height:78vh}
+.duo{display:grid;grid-template-columns:3fr 2fr;gap:12px;height:80vh}
 .duo iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:var(--radius);background:#000}
-.duo .lab{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin-bottom:4px}
+.lab{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin-bottom:4px}
 @media (max-width:1000px){.duo{grid-template-columns:1fr;height:auto}.duo iframe{height:80vh}}
 </style>
 </head>
 <body>
-<div class="proto">Prototype · V5 · Fictional people and dates · Slack, email and calendar are simulated · Nothing is sent</div>
+<div class="proto" role="note">Prototype V6.1 working copy · Fictional people and dates · Nothing is sent</div>
 <main class="wrap">
   <div class="kicker" id="k"></div>
-  <h1>Two pages that talk to each other</h1>
-  <p class="lede">The hiring manager builds a personal onboarding plan and sends it. The new hire's page picks it up, along with the Slack messages, emails and calendar invites the system would send. Try it side by side below, or open each page in its own tab in the same browser.</p>
-  <p><a class="pill" href="manager.html" target="_blank" rel="noopener">Manager page ↗</a> <a class="pill" href="hire.html" target="_blank" rel="noopener">New hire page ↗</a> <a class="pill" href="#about">For reviewers ↓</a></p>
-  <h2>Try it: send the plan on the left, watch it arrive on the right</h2>
+  <h1>The hiring manager and the new hire, on one plan</h1>
+  <p class="lede">The manager's Today page shows one next step at a time. The plan the manager writes appears on the new hire's page. Use the demo bar to switch scenarios.</p>
+  <p><a class="pill" href="manager.html" target="_blank" rel="noopener">Hiring manager ↗</a> <a class="pill" href="hire.html" target="_blank" rel="noopener">New hire ↗</a></p>
   <div class="duo">
     <div><div class="lab">Hiring manager · Jordan</div><iframe src="manager.html" title="Hiring manager page"></iframe></div>
     <div><div class="lab">New hire · Maya</div><iframe src="hire.html" title="New hire page"></iframe></div>
   </div>
-
-  <section id="about">
-  <h2>The six problems (Digital Design Brief)</h2>
-  <table>
-   <tr><th></th><th>Problem</th><th>What V5 does</th><th>Status</th></tr>
-   <tr><td><strong>P1</strong></td><td>Onboarding quality is manager-dependent</td><td>Manager home shows one next move at a time; quick start by role with one-click suggestions; a saved team template for the next hire; ready-made 1:1 agendas; touchpoints scheduled with a question to ask; conversations logged and confirmed; fallback when one slips</td><td>Built (simulated)</td></tr>
-   <tr><td><strong>P2</strong></td><td>Externally hired leaders</td><td>New people leader template adds Leadership 101 and the Capstone leader day; the VP workstream covers the rest</td><td>Partly</td></tr>
-   <tr><td><strong>P3</strong></td><td>Culture is learned in theory, not practice</td><td>Watch a real call, make it, see the real outcome, send a topic to the manager</td><td>Needs an approved case and real video</td></tr>
-   <tr><td><strong>P4</strong></td><td>Volume without a prioritized path</td><td>One next step with why now; the manager's personal items mixed in at the right time; full plan folded</td><td>Built</td></tr>
-   <tr><td><strong>P5</strong></td><td>No early, comparable signal</td><td>Manager sees plan opened, progress by stage, conversations held and useful, check-in completed (never the answers)</td><td>Proposed; needs data and privacy review</td></tr>
-   <tr><td><strong>P6</strong></td><td>Arrive inspired, don't build on it</td><td>Countdown and first-day schedule before Day One, welcome notes from the team, milestone moments, quick notes from the manager, Capstone heads-up and steps through month six</td><td>Built</td></tr>
-  </table>
-
-  <h2>What's simulated, and what it would need for real</h2>
-  <table>
-   <tr><th>In the prototype</th><th>What it would need</th></tr>
-   <tr><td>The two pages share data through this browser's storage</td><td>A small backend and database that holds each plan, with Netflix sign-in (SSO) and access rules so a manager sees only their hires</td></tr>
-   <tr><td>Hire, manager and start date typed in or fixed</td><td>Workday data for new hires, managers, start dates and locations</td></tr>
-   <tr><td>Slack messages in the Outbox and Inbox</td><td>An approved Netflix Slack app that can send and schedule direct messages, reviewed by the Slack admins</td></tr>
-   <tr><td>Emails in the Outbox and Inbox</td><td>Netflix's email service or the existing Workday onboarding emails, plus a sender address and template approval</td></tr>
-   <tr><td>Calendar invites (and the .ics download, which is a real file)</td><td>Google Calendar access to create events with attendees for the manager, new hire and buddy</td></tr>
-   <tr><td>Resource names instead of links</td><td>The live Toolkit and NEC Hub links in Docebo</td></tr>
-   <tr><td>Private check-in</td><td>Privacy review; answers stored only for the new hire, group results for 5 or more</td></tr>
-  </table>
-
-  <h2>Video slots: real Netflix footage needed</h2>
-  <table id="slots"></table>
-  <p class="meta">Everything here is a working concept built on the approved Toolkit content. Names, dates and the practice scenario are fictional.</p>
-  </section>
 </main>
-<script src="shared.js"></script>
-<script>
-document.documentElement.dataset.theme=S.theme;
-document.getElementById("k").textContent=PRODUCT+" · V5";
-document.getElementById("slots").innerHTML="<tr><th>Slot</th><th>Where</th><th>What it shows</th><th>Length</th><th>Likely source</th></tr>"+SLOTS.map(v=>`<tr><td><strong>${v.id}</strong></td><td>${esc(v.where)}</td><td>${esc(v.need)}</td><td>${v.len}</td><td>${esc(v.src)}</td></tr>`).join("");
-</script>
+<script src="js/content.js"></script>
+<script>document.getElementById("k").textContent = PRODUCT + " · V6.1 working copy";</script>
 </body>
 </html>
