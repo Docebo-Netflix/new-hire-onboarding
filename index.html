@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Greenlight · V4 prototype · Start</title>
+<title>Greenlight · V5 prototype · Start</title>
 <link rel="stylesheet" href="shared.css">
 <style>
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;height:78vh}
@@ -13,7 +13,7 @@
 </style>
 </head>
 <body>
-<div class="proto">Prototype · V4 · Fictional people and dates · Slack, email and calendar are simulated · Nothing is sent</div>
+<div class="proto">Prototype · V5 · Fictional people and dates · Slack, email and calendar are simulated · Nothing is sent</div>
 <main class="wrap">
   <div class="kicker" id="k"></div>
   <h1>Two pages that talk to each other</h1>
@@ -28,13 +28,13 @@
   <section id="about">
   <h2>The six problems (Digital Design Brief)</h2>
   <table>
-   <tr><th></th><th>Problem</th><th>What V4 does</th><th>Status</th></tr>
-   <tr><td><strong>P1</strong></td><td>Onboarding quality is manager-dependent</td><td>Manager builds the plan from a template in five steps, with Guide prompts; touchpoints are scheduled for them with a question to ask; conversations are logged and confirmed; fallback when one slips</td><td>Built (simulated)</td></tr>
+   <tr><th></th><th>Problem</th><th>What V5 does</th><th>Status</th></tr>
+   <tr><td><strong>P1</strong></td><td>Onboarding quality is manager-dependent</td><td>Manager home shows one next move at a time; quick start by role with one-click suggestions; a saved team template for the next hire; ready-made 1:1 agendas; touchpoints scheduled with a question to ask; conversations logged and confirmed; fallback when one slips</td><td>Built (simulated)</td></tr>
    <tr><td><strong>P2</strong></td><td>Externally hired leaders</td><td>New people leader template adds Leadership 101 and the Capstone leader day; the VP workstream covers the rest</td><td>Partly</td></tr>
    <tr><td><strong>P3</strong></td><td>Culture is learned in theory, not practice</td><td>Watch a real call, make it, see the real outcome, send a topic to the manager</td><td>Needs an approved case and real video</td></tr>
    <tr><td><strong>P4</strong></td><td>Volume without a prioritized path</td><td>One next step with why now; the manager's personal items mixed in at the right time; full plan folded</td><td>Built</td></tr>
    <tr><td><strong>P5</strong></td><td>No early, comparable signal</td><td>Manager sees plan opened, progress by stage, conversations held and useful, check-in completed (never the answers)</td><td>Proposed; needs data and privacy review</td></tr>
-   <tr><td><strong>P6</strong></td><td>Arrive inspired, don't build on it</td><td>Capstone heads-up email, primer, and steps through month six</td><td>Built</td></tr>
+   <tr><td><strong>P6</strong></td><td>Arrive inspired, don't build on it</td><td>Countdown and first-day schedule before Day One, welcome notes from the team, milestone moments, quick notes from the manager, Capstone heads-up and steps through month six</td><td>Built</td></tr>
   </table>
 
   <h2>What's simulated, and what it would need for real</h2>
@@ -57,7 +57,7 @@
 <script src="shared.js"></script>
 <script>
 document.documentElement.dataset.theme=S.theme;
-document.getElementById("k").textContent=PRODUCT+" · V4";
+document.getElementById("k").textContent=PRODUCT+" · V5";
 document.getElementById("slots").innerHTML="<tr><th>Slot</th><th>Where</th><th>What it shows</th><th>Length</th><th>Likely source</th></tr>"+SLOTS.map(v=>`<tr><td><strong>${v.id}</strong></td><td>${esc(v.where)}</td><td>${esc(v.need)}</td><td>${v.len}</td><td>${esc(v.src)}</td></tr>`).join("");
 </script>
 </body>

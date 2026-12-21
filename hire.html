@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Greenlight · New Hire · V4 prototype</title>
+<title>Greenlight · New Hire · V5 prototype</title>
 <link rel="stylesheet" href="shared.css">
 </head>
 <body>
-<div class="proto">Prototype · V4 · New hire page · Fictional people and dates · Slack, email and calendar are simulated · Striped boxes are slots for real Netflix video</div>
+<div class="proto">Prototype · V5 · New hire page · Fictional people and dates · Slack, email and calendar are simulated · Striped boxes are slots for real Netflix video</div>
 <header><div class="wrap bar">
   <div class="brand" id="brand"></div><span class="who">New hire</span>
   <nav role="tablist" id="tabs" aria-label="Sections"></nav>
@@ -30,7 +30,25 @@ function viewWaiting(){
   <div class="card"><h3>While you wait: get your tech ready</h3><p class="meta">These come from the “Your Netflix Account” email from N-Tech.</p><ul class="list">${pre.map(t=>`<li><span>${esc(t.t)}<div class="meta">${esc(t.d)}</div></span></li>`).join("")}</ul></div>`;
 }
 
+function firstDay(){
+  const pr=PR(), mf=mgrFirst(), on=id=>Object.values(P().touch[id]||{}).some(Boolean);
+  const items=[["9:00","Get set up","Follow the “Your Netflix Account” email from N-Tech."]];
+  if(on("c1")) items.push(["10:00","Walk through your plan with "+mf,"Bring your questions. There's no wrong one."]);
+  if(on("lunch")) items.push(["12:00","Welcome lunch with the team","Say hello. No agenda needed."]);
+  if(pr.location==="office") items.push(["2:00","Workplace session","A local office session on workplace resources, with Q&A."]);
+  items.push(["4:00","Explore the Welcome Lounge","On the NEC Onboarding Hub, at your own pace."]);
+  return `<div class="card"><h3>Your first day</h3><ul class="list sched">${items.map(i=>`<li><span class="time">${i[0]}</span><span>${esc(i[1])}<div class="meta">${esc(i[2])}</div></span></li>`).join("")}</ul><p class="meta">Times are examples in the prototype.</p></div>`;
+}
+function wallCard(){ const ns=wallNotes(); return ns.length?`<div class="card"><h3>Notes from your new team</h3><ul class="list">${ns.map(n=>`<li><div class="av">${esc(n.from.split(" ").map(x=>x[0]).join(""))}</div><span><strong>${esc(n.from)}</strong><div>${esc(n.note)}</div></span></li>`).join("")}</ul></div>`:""; }
+function viewPrestart(){
+  const pr=PR(), mf=mgrFirst(), n=1-S.day;
+  return `${!S.hire.seen?`<div class="card" style="margin-bottom:18px;border-color:var(--red)"><h3>Start here</h3><p>This is your home for your first six months. <strong>My Path</strong> shows what to focus on, <strong>My Plan</strong> is what ${esc(mf)} wrote for you, and <strong>Inbox</strong> shows the messages and invites you'll get.</p><button class="btn sm" data-seen="1">Got it</button></div>`:""}
+  <div class="kicker">Before Day One</div>
+  <div class="grid2" style="align-items:center"><div><div class="countdown">${n}</div><h1>day${n===1?"":"s"} until you join Netflix, ${esc(pr.first)}.</h1><p class="lede">${esc(fmt(dateFor(1)))}. ${esc(mf)} has your plan ready, and your team is looking forward to meeting you.</p><button class="btn" data-hview="plan">Read ${esc(mf)}'s note</button></div>${slot("V1")}</div>
+  <div class="grid2" style="margin-top:16px">${firstDay()}${wallCard()||`<div class="card"><h3>Get your tech ready</h3><ul class="list">${BASE_TASKS.filter(t=>t.st==="pre").map(t=>`<li>${esc(t.t)}</li>`).join("")}</ul></div>`}</div>`;
+}
 function viewPath(){
+  if(S.day<1) return viewPrestart();
   const pr=PR(), ci=cur(), st=STAGES[ci], open=openTasks(), n=open[0], rest=open.slice(1,4), mf=mgrFirst();
   const slip=TOUCH.find(t=>t.with==="mgr"&&S.day-touchDay(t)>=5&&S.day<=touchDay(t)+30&&!held(t.id));
   const asked=slip&&S.events.some(e=>e.type==="ask"&&e.data.id===slip.id);
@@ -38,11 +56,13 @@ function viewPath(){
   const why=n?(n.fromMgr?`${mf} added this to your plan.`:sIdx(n.st)<ci?`It's still open from ${STAGES[sIdx(n.st)].label}, and later steps build on it.`:n.convo?`${n.who==="buddy"?buddyFirst():mf} leads this one.`:`It's the first thing in ${st.label} that the rest depends on.`):"";
   const pulseOn=S.day>=30&&S.day<=89, low=Object.values(S.hire.pulse).some(x=>x===0);
   return `${!S.hire.seen?`<div class="card" style="margin-bottom:18px;border-color:var(--red)"><h3>Start here</h3><p><strong>My Path</strong> is what to focus on now. <strong>My Plan</strong> is what ${esc(mf)} wrote for you. <strong>Learn &amp; Practice</strong> is where you try how we work here. <strong>Inbox</strong> shows the Slack messages, emails and invites ${esc(PRODUCT)} sends you. ${esc(mf)} sees your progress and the topics you send, never your private answers.</p><button class="btn sm" data-seen="1">Got it</button></div>`:""}
+  ${(()=>{const ms=milestoneNow(); return ms&&!S.hire.celebrated[ms[0]]?`<div class="card celebrate" style="margin-bottom:16px"><div class="row"><div class="grow"><div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><h2 style="margin:0 0 4px">${esc(ms[1])}</h2><p>${esc(ms[2])}</p></div><button class="btn sm ghost" data-celebrate="${ms[0]}" aria-label="Dismiss">✕</button></div></div>`:""})()}
   <div class="purpose">My Path answers one question: what should I focus on right now?</div>
   <div class="kicker">${dayLabel(S.day)} · ${st.label}</div><h1>Hi ${esc(pr.first)}. Here's your focus right now.</h1>
   <p class="lede">${st.title}. One next step, then the rest of this stage.</p>
   ${logged.map(t=>`<div class="note">${esc(mf)} logged your <strong>${esc(t.title)}</strong>. ${S.hire.useful[t.id]?"You said it was useful.":`<button class="btn sm ghost" data-useful="${t.id}">It was useful</button>`}</div>`).join("")}
   ${slip?`<div class="card alert" style="margin:12px 0"><h3>Your ${esc(slip.title)} hasn't happened yet</h3><p>Calendars get busy. It still matters, so here's a way to keep it moving.</p>${asked?`<p class="meta">Sent to ${esc(mf)} on Slack. Nothing else from your plan was shared.</p>`:`<button class="btn sm" data-ask="${slip.id}">Ask ${esc(mf)} for 20 minutes</button>`} <span class="meta">or talk it through with ${esc(buddyFirst())} or ${esc((pr.hrbp||"your HRBP").split(" ")[0])} meanwhile.</span></div>`:""}
+  ${S.day===1?`<div style="margin:12px 0">${firstDay()}</div>`:""}
   <div class="focus" style="margin-top:12px">
    <div class="card next"><div class="kicker">Next step ${n?`<span class="tag ${owner(n)}">${owner(n)==="wait"?"Scheduled":"Your move"}</span>`:""} ${n&&n.fromMgr?`<span class="tag new">From ${esc(mf)}</span>`:""}</div>
      <h2>${n?esc(n.t):"Nothing open right now"}</h2><p>${n?esc(n.d):"New steps show up as you move through your first six months."}</p>
@@ -93,6 +113,7 @@ function viewPeople(){
   return `<div class="purpose">Your People answers: who is my system of support?</div><div class="kicker">Your People</div><h1>Who helps you, and when.</h1>
   <div class="grid2">${show.map(p=>`<div class="card row"><div class="av">${esc(p.n.split(" ").map(x=>x[0]).join("").slice(0,2))}</div><div><h3>${esc(p.n)}</h3><div class="meta">${esc(p.r)}</div><div>${esc(p.w)}</div>${p.tag?`<span class="tag new">${esc(p.tag)}</span>`:""}</div></div>`).join("")}</div>
   ${people.length>3?`<button class="linkbtn" data-more="1" aria-expanded="${S.hire.morePeople}">${S.hire.morePeople?"Show fewer":"+ Show "+(people.length-3)+" more"}</button>`:""}
+  ${wallCard()?`<h2>From your team</h2>${wallCard()}`:""}
   <h2>What helped other new hires</h2>${slot("V5")}`;
 }
 
@@ -123,6 +144,7 @@ document.addEventListener("click",e=>{
   if(commonClick(D)){}
   else if(D.hview) S.hireView=D.hview;
   else if(D.seen) S.hire.seen=true;
+  else if(D.celebrate) S.hire.celebrated[D.celebrate]=true;
   else if(D.done) S.hire.done[D.done]=true;
   else if(D.toggle){ const t=planTasks().find(x=>x.id===D.toggle); S.hire.done[D.toggle]=!done(t); }
   else if(D.useful) S.hire.useful[D.useful]=true;

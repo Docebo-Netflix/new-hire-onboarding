@@ -101,3 +101,13 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:12px;padding:
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 @media (max-width:860px){.focus,.grid2,.grid3{grid-template-columns:1fr}.rail{grid-template-columns:repeat(2,1fr)}h1{font-size:30px}.bar{gap:10px}.brand small{display:none}}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0}
+.meter span{display:block;height:100%;background:var(--green);transition:width .3s}
+.celebrate{border-color:var(--red);background:linear-gradient(120deg,var(--redbg),var(--card));position:relative;overflow:hidden}
+.bars{display:flex;gap:4px;height:28px;align-items:flex-end;margin-bottom:8px}
+.bars i{display:block;width:6px;background:var(--red);border-radius:2px;animation:bar 1.2s ease-in-out infinite alternate}
+.bars i:nth-child(2){animation-delay:.15s;background:#B20710}.bars i:nth-child(3){animation-delay:.3s}.bars i:nth-child(4){animation-delay:.45s;background:#B20710}.bars i:nth-child(5){animation-delay:.6s}
+@keyframes bar{from{height:20%}to{height:100%}}
+@media (prefers-reduced-motion:reduce){.bars i{animation:none;height:70%}.meter span{transition:none}}
+.countdown{font-size:72px;font-weight:800;line-height:1;color:var(--red)}
+.sched li{align-items:center}.sched .time{width:64px;font-weight:700;flex:none}
