@@ -1,14 +1,13 @@
-/* Greenlight V6.1 · State
-   One shared record of the onboarding, in this browser's localStorage, so the manager and new hire pages stay in step.
-   What changed from V5:
-   - Each page keeps its own view state (which tab, what's open) in sessionStorage. Only the onboarding itself is shared.
-   - Every change goes through Store.commit(), which re-reads the latest saved copy first, so one page can't overwrite the other's work.
-   - Nothing completes itself because of the demo date. Demo scenarios load explicit, complete states.
-   - The saved record carries a schema number; an old or broken record is replaced with a clean scenario. */
+/* Greenlight V7 · State
+   Carried over from V6.1 unchanged in approach: one shared record in this browser's localStorage, every change through
+   Store.commit() (re-reads the latest copy first, so the two pages never overwrite each other), per-page view state in
+   sessionStorage, explicit demo scenarios, and completion only from a recorded action or a linked fact.
+   V7 changes: new key and schema 2 (the plan now holds the four first-pass edits plus people), four scenarios,
+   and selectors for the new pages. Nothing here completes because the demo day changed. */
 "use strict";
 
-const STATE_KEY = "greenlight.v61.state";
-const SCHEMA = 1;
+const STATE_KEY = "greenlight.v7.state";
+const SCHEMA = 2;
 
 const Persist = (() => {
   const mem = {};
@@ -24,38 +23,41 @@ const Persist = (() => {
 
 // ---------- scenarios: explicit, complete demo states ----------
 const SCENARIOS = {
-  prehire:{label:"A week before Day One", day:-8},
+  prehire:{label:"A week before Day One", day:-6},
   day1:{label:"Day One", day:1},
-  day9:{label:"Day 9", day:9}
+  week1:{label:"Day 3", day:3},
+  month1:{label:"Day 12", day:12}
 };
 function emptyState(){
   return {
-    schema:SCHEMA, rev:0, scenario:"prehire", day:-8,
-    plan:{status:"draft", sentDay:null, version:0, updatedDay:null, viewedDay:null,
-      welcome:"", expectations:[], priorities:[], buddy:"", colleagues:[]},
+    schema:SCHEMA, rev:0, scenario:"prehire", day:-6,
+    plan:{status:"draft", sharedDay:null, welcome:"", priorities:[], expectations:[], contribution:"",
+      buddy:"", buddyDay:null, colleagues:[], welcomeBookedDay:null},
     mgrDone:{}, hireDone:{}, conv:{}, buddyMet:null, blockers:[], log:[]
   };
 }
 function seedScenario(name){
   const s = emptyState(); s.scenario = name; s.day = SCENARIOS[name].day;
-  const done = (map, ids, day) => ids.forEach(id => map[id] = day);
-  // A week before Day One: two early pre-hire steps done, plan still a draft.
-  done(s.mgrDone, ["m-loc","m-ticket"], -9);
-  if (name === "prehire") return s;
-  // From Day One on: the plan was finished and sent before the start.
   const H = PEOPLE.hire;
-  Object.assign(s.plan, {status:"sent", sentDay:-4, version:1, viewedDay:-3,
-    welcome:welcomeDraft(H.first, H.team),
-    expectations:SUGGEST.expectations.slice(0,3), priorities:SUGGEST.priorities.slice(0,3),
-    buddy:SUGGEST.buddies[0][0],
-    colleagues:SUGGEST.colleagues.slice(0,2).map(c => ({name:c[0], role:c[1], why:c[2]}))});
-  done(s.mgrDone, ["m-firstday","m-email","m-hub"], -4);
+  const done = (map, ids, day) => ids.forEach(id => map[id] = day);
+  // A week before: location confirmed. The plan is a pre-filled draft that Jordan hasn't shared.
+  done(s.mgrDone, ["m-loc"], -9);
+  Object.assign(s.plan, {welcome:welcomeDraft(H.first, H.team), priorities:SUGGEST.priorities.slice(0,2), expectations:SUGGEST.expectations.slice(0,2)});
+  if (name === "prehire") return s;
+  // Day One: everything before Day One was done and the plan was shared four days ahead.
+  Object.assign(s.plan, {status:"shared", sharedDay:-4, contribution:CONTRIB_SUGGESTION, buddy:SUGGEST.buddies[0][0], buddyDay:-5,
+    colleagues:SUGGEST.colleagues.slice(0,2).map(c => ({name:c[0], role:c[1], why:c[2]})), welcomeBookedDay:-5});
+  done(s.mgrDone, ["m-ticket","m-firstday","m-email","m-hub"], -5);
   if (name === "day1") return s;
-  // Day 9: Day One and most of Week One done on both sides.
-  done(s.mgrDone, ["m-share","m-groups","m-ntech","m-buddy","m-teamwelcome","m-remind","m-culture","m-expect","m-announce","m-1on1s"], 3);
-  s.conv.welcome = {held:1, useful:true}; s.conv.week1 = {held:5, useful:null};
-  s.buddyMet = 2;
-  done(s.hireDone, ["h-account","h-endpoint","h-vpn","h-security","h-workday","h-access","h-everbridge","h-workplace","h-benefitsvid","h-announce"], 2);
+  // Day 3: Day One happened. Right Away and Day One steps done; buddy not met yet.
+  s.conv.welcome = {held:1};
+  done(s.mgrDone, ["m-share","m-groups","m-ntech"], 1);
+  done(s.hireDone, ["h-account","h-endpoint","h-vpn","h-security","h-workplace","h-workday","h-access","h-everbridge"], 1);
+  if (name === "week1") return s;
+  // Day 12: Week One done on both sides.
+  s.conv.week1 = {held:5}; s.buddyMet = 3;
+  done(s.mgrDone, ["m-buddy","m-teamwelcome","m-remind","m-announce","m-culture","m-expect","m-1on1s"], 4);
+  done(s.hireDone, ["h-announce","h-benefitsvid","h-benefits","h-compliance"], 5);
   return s;
 }
 
@@ -63,7 +65,7 @@ function seedScenario(name){
 const Store = (() => {
   let cache = null; const subs = new Set();
   let chan = null; try { chan = new BroadcastChannel(STATE_KEY); } catch (e) {}
-  function valid(x){ return x && x.schema === SCHEMA && x.plan && typeof x.rev === "number"; }
+  function valid(x){ return x && x.schema === SCHEMA && x.plan && typeof x.rev === "number" && Array.isArray(x.blockers); }
   function read(){
     let x = null; try { x = JSON.parse(Persist.get(STATE_KEY)); } catch (e) {}
     if (!valid(x)) { x = seedScenario("prehire"); write(x); }
@@ -74,9 +76,7 @@ const Store = (() => {
   window.addEventListener("storage", e => { if (e.key === STATE_KEY) notify(); });
   if (chan) chan.onmessage = notify;
   return {
-    // Always the latest saved copy, so a page never acts on a stale view of the other page's changes
     get(){ return (cache = read()); },
-    /* Read the latest saved record, change it, save it. Returns the new state. */
     commit(who, label, fn){
       const x = read();
       fn(x);
@@ -88,36 +88,35 @@ const Store = (() => {
       subs.forEach(fn2 => fn2(x));
       return x;
     },
-    loadScenario(name){ const x = seedScenario(name); x.rev = (this.get().rev || 0) + 1; write(x); cache = x; try { chan && chan.postMessage(x.rev); } catch (e) {} subs.forEach(fn => fn(x)); },
+    loadScenario(name){ const x = seedScenario(name); x.rev = (this.get().rev || 0) + 1; cache = x; write(x); try { chan && chan.postMessage(x.rev); } catch (e) {} subs.forEach(fn => fn(x)); },
     subscribe(fn){ subs.add(fn); return () => subs.delete(fn); }
   };
 })();
 
 // ---------- per-page view state (not shared) ----------
 function uiState(page, defaults){
-  const key = "greenlight.v61.ui." + page;
+  const key = "greenlight.v7.ui." + page;
   const v = Object.assign({}, defaults, Persist.uiGet(key) || {});
   return { get:(k)=>v[k], set:(k,val)=>{ v[k]=val; Persist.uiSet(key, v); } };
 }
-// Show sources is a reviewer setting shared by both pages on purpose
-const Review = {
-  on(){ try { return Persist.get("greenlight.v61.sources") === "1"; } catch (e) { return false; } },
-  toggle(){ Persist.set("greenlight.v61.sources", this.on() ? "0" : "1"); }
-};
 
-// ---------- dates ----------
+// ---------- dates and words ----------
 function dateFor(day){ const d = new Date(START); d.setDate(d.getDate() + day - 1); return d; }
 const fmtDay = (day, opts) => dateFor(day).toLocaleDateString("en-US", opts || {weekday:"short", month:"short", day:"numeric"});
 const fmtLong = day => fmtDay(day, {weekday:"long", month:"long", day:"numeric"});
 function timeLabel(t){ const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2,"0")} ${h < 12 ? "AM" : "PM"}`; }
+const NUM = ["zero","one","two","three","four","five","six","seven","eight","nine","ten"];
+const numWord = n => NUM[n] || String(n);
+const when = (s, due) => due === s.day ? "Today" : due < s.day ? `From ${fmtDay(due)}` : due === s.day + 1 ? "Tomorrow" : `On ${fmtDay(due)}`;
 
-// ---------- selectors ----------
+// ---------- completion (from V6.1, plan field names updated) ----------
 const stageOf = day => STAGES.find(s => day >= s.from && day <= s.to) || (day > 90 ? STAGES[STAGES.length-1] : STAGES[0]);
-const applies = (t) => !t.when || t.when === PEOPLE.hire.location;
-
+const applies = t => !t.when || t.when === PEOPLE.hire.location;
+const planShared = s => s.plan.status === "shared";
+const namedColleagues = s => s.plan.colleagues.filter(c => c.name && c.name.trim());
 function mgrDone(s, t){
-  if (t.kind === "planSent") return s.plan.status === "sent";
-  if (t.kind === "colleagues") return s.plan.colleagues.filter(c => c.name).length >= 2;
+  if (t.kind === "planSent") return planShared(s);
+  if (t.kind === "colleagues") return namedColleagues(s).length >= 2;
   if (t.kind && t.kind.startsWith("conv:")) { const c = s.conv[t.kind.slice(5)]; return !!(c && c.held != null); }
   if (t.kind === "buddy") return s.mgrDone[t.id] != null && !!s.plan.buddy;
   return s.mgrDone[t.id] != null;
@@ -127,73 +126,58 @@ function hireDone(s, t){
   if (t.kind === "buddyMet") return s.buddyMet != null;
   return s.hireDone[t.id] != null;
 }
-// Timing, worded without judgment
-function timing(s, due){
-  const d = due - s.day;
-  if (d === 0) return {key:"today", text:"Due today"};
-  if (d < 0) return {key:"past", text:`Was due ${fmtDay(due)}`};
-  if (d === 1) return {key:"soon", text:"Due tomorrow"};
-  if (d <= 7) return {key:"soon", text:`Due ${fmtDay(due)}`};
-  return {key:"later", text:`${fmtDay(due)}`};
+const mtask = id => MGR_TASKS.find(t => t.id === id);
+const htask = id => HIRE_TASKS.find(t => t.id === id);
+const openBlocker = s => s.blockers.find(b => b.status === "open");
+
+// ---------- manager: getting Maya ready (before Day One) ----------
+// The preparation steps, in the order "Continue preparing Maya" walks them.
+function prepItems(s){
+  return [
+    {id:"m-loc", sec:"ready", done:mgrDone(s, mtask("m-loc"))},
+    {id:"m-ticket", sec:"ready", done:mgrDone(s, mtask("m-ticket"))},
+    {id:"m-firstday", sec:"ready", done:mgrDone(s, mtask("m-firstday"))},
+    {id:"m-email", sec:"ready", done:mgrDone(s, mtask("m-email"))},
+    {id:"plan", sec:"personal", done:planShared(s), label:"Share Maya’s plan with her"},
+    {id:"buddy", sec:"people", done:!!s.plan.buddy, label:"Confirm Maya’s onboarding buddy"},
+    {id:"colleagues", sec:"people", done:namedColleagues(s).length >= 2, label:"Choose 2 or 3 colleagues for Maya to meet"},
+    {id:"welcome1on1", sec:"people", done:s.plan.welcomeBookedDay != null, label:"Put your welcome 1:1 on the calendar"}
+  ];
 }
-const convOn = (s, id) => CONVERSATIONS.find(c => c.id === id);
-function nextConversation(s){
-  return CONVERSATIONS.find(c => { const x = s.conv[c.id]; return !(x && x.held != null) && c.day >= s.day - 3; });
+const prepComplete = s => prepItems(s).every(i => i.done);
+const nextPrep = s => prepItems(s).find(i => !i.done) || null;
+
+// ---------- manager: after Day One ----------
+function mgrStageKey(day){ return day <= 7 ? "week" : day <= 30 ? "month1" : "month23"; }
+function mgrSections(s){
+  const view = MGR_STAGE_VIEW[mgrStageKey(s.day)];
+  const leftover = ["m-loc","m-ticket","m-firstday","m-email","m-plan","m-colleagues"].filter(id => !mgrDone(s, mtask(id)));
+  const secs = view.sections.map(x => Object.assign({}, x));
+  if (leftover.length) secs.unshift({id:"left", title:"Still open from before Day One", tasks:leftover});
+  return {title:view.title, sections:secs};
+}
+function nextMgrTask(s){
+  for (const sec of mgrSections(s).sections) for (const id of sec.tasks) if (!mgrDone(s, mtask(id))) return {sec:sec.id, id};
+  return null;
 }
 
-/* The manager's next meaningful action, in this order:
-   1. The new hire is stuck on something (open blocker)
-   2. A conversation is today
-   3. The plan isn't sent yet (before Day One)
-   4. Anything that was due, earliest first
-   5. What's due today
-   6. The next thing coming up */
-function managerToday(s, skip){
-  skip = skip || [];
-  const tasks = MGR_TASKS.filter(t => !mgrDone(s, t) && !skip.includes(t.id));
-  const H = PEOPLE.hire.first;
-  const blocker = s.blockers.find(b => b.status === "open");
-  if (blocker) return {type:"blocker", blocker, title:`Help ${H} with “${blocker.task}”`, why:`${H} is stuck: “${blocker.note}”`, src:"proposed", timing:{key:"today", text:`Raised ${fmtDay(blocker.day)}`}};
-  const today = CONVERSATIONS.find(c => c.day === s.day && !(s.conv[c.id] && s.conv[c.id].held != null));
-  if (today) return {type:"conv", conv:today, title:`${today.title} with ${H}`, why:`Today at ${timeLabel(today.time)}, ${today.mins} minutes. The agenda pulls in ${H}'s plan and progress.`, src:today.src, timing:{key:"today", text:`Today, ${timeLabel(today.time)}`}};
-  const plan = MGR_TASKS.find(t => t.kind === "planSent");
-  if (s.day <= 1 && !mgrDone(s, plan) && !skip.includes(plan.id)) return {type:"task", task:plan, title:"Finish and send " + H + "’s onboarding plan", why:`Everything ${H} sees on Day One comes from this plan: your welcome, role expectations, buddy and the people to meet.`, src:"hmc", timing:timing(s, plan.due)};
-  const sorted = tasks.filter(t => t.due <= s.day + 30).sort((a, b) => a.due - b.due);
-  const t = sorted[0];
-  if (!t) return {type:"none", title:"You’re caught up", why:`Nothing is due for ${H} right now.`, src:"proposed", timing:{key:"later", text:""}};
-  return {type:"task", task:t, title:t.t, why:t.d, src:t.src, timing:timing(s, t.due)};
+// ---------- new hire ----------
+function hireStage(day){ return day < 1 ? "pre" : day === 1 ? "day1" : day <= 7 ? "week1" : day <= 30 ? "month1" : "month23"; }
+// The one thing that matters now, and a short list of what else is today.
+function hireFocus(s){
+  const d = Math.max(s.day, 1);
+  const order = t => HIRE_TASKS.indexOf(t);
+  const open = HIRE_TASKS.filter(t => applies(t) && !t.optional && !hireDone(s, t));
+  const b = openBlocker(s);
+  const dueNow = open.filter(t => t.due <= d).sort((a, z) => a.due - z.due || order(a) - order(z));
+  const later = open.filter(t => t.due > d).sort((a, z) => a.due - z.due || order(a) - order(z));
+  const start = b ? htask(b.task) : (dueNow[0] || later[0] || null);
+  if (s.day < 1) return {start, also:[], more:0, upcoming:true};
+  const rest = dueNow.filter(t => t !== start);
+  const timed = rest.filter(t => t.kind === "conv:welcome" && s.day === 1); // the welcome 1:1 is at a set time today
+  const also = [...timed, ...rest.filter(t => !timed.includes(t))].slice(0, 3);
+  return {start, also, more:rest.length - also.length, upcoming:false};
 }
-// Up to 3 more steps due this week, leaving out anything the next step already covers
-function alsoThisWeek(s, next){
-  const covered = t => (next.task && next.task.id === t.id)
-    || (next.task && next.task.kind === "planSent" && (t.kind === "planSent" || t.kind === "colleagues"))
-    || (next.type === "conv" && t.kind === "conv:" + next.conv.id);
-  return MGR_TASKS.filter(t => !mgrDone(s, t) && t.due <= s.day + 7 && !covered(t))
-    .sort((a, b) => a.due - b.due).slice(0, 3);
-}
-function progress(s, who, stageId){
-  const list = (who === "mgr" ? MGR_TASKS : HIRE_TASKS).filter(t => t.st === stageId && (who === "mgr" || applies(t)));
-  const fn = who === "mgr" ? mgrDone : hireDone;
-  return {done:list.filter(t => fn(s, t)).length, total:list.length};
-}
-function readiness(s){
-  const p = s.plan, items = [
-    [p.welcome.trim().length > 20, "a welcome note"],
-    [p.expectations.filter(Boolean).length >= 3, "3 role expectations"],
-    [p.priorities.filter(Boolean).length >= 2, "2 first priorities"],
-    [!!p.buddy, "a buddy"],
-    [p.colleagues.filter(c => c.name).length >= 2, "2 colleagues to meet"]];
-  const ok = items.filter(i => i[0]).length;
-  return {pct:Math.round(ok / items.length * 100), missing:items.filter(i => !i[0]).map(i => i[1])};
-}
-function agendaText(s, c){
-  const H = PEOPLE.hire.first, st = stageOf(Math.max(1, s.day));
-  const pr = progress(s, "hire", st.id);
-  const open = HIRE_TASKS.filter(t => applies(t) && t.st === st.id && !hireDone(s, t)).slice(0, 3).map(t => t.t);
-  return [`${c.title} · ${H} + ${PEOPLE.manager.first}`, `${fmtLong(c.day)}, ${timeLabel(c.time)} · ${c.mins} min`, "",
-    "1. How it’s going", `   Ask: “${c.ask}”`, "",
-    "2. Progress", `   ${st.label}: ${pr.done} of ${pr.total} steps done.` + (open.length ? `\n   Still open: ${open.join("; ")}.` : ""), "",
-    "3. Role expectations", ...s.plan.expectations.filter(Boolean).map(x => "   • " + x), "",
-    "4. Agree before you finish", "   • One thing to do before next time, and who owns it."].join("\n");
-}
+const nextConversation = s => CONVERSATIONS.find(c => { const x = s.conv[c.id]; return !(x && x.held != null) && c.day >= s.day; });
+
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

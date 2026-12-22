@@ -1,4 +1,4 @@
-/* Greenlight V6.1 · Content
+/* Greenlight V7 · Content (V6.1 content kept as is; V7 additions at the end)
    Every item says where it comes from:
      plan  = New Hire Onboarding Plan & Checklist V2
      hmc   = Hiring Manager Checklist
@@ -106,7 +106,7 @@ const HIRE_TASKS = [
   {id:"h-retire", st:"month1", sec:"Month One", due:20, src:"open", t:"Enroll in the retirement plan", d:"Netflix provides an employer contribution to the plan. The final global wording lives in the live Plan.", r:"Retirement Plans"},
   {id:"h-cowork", st:"month1", sec:"Month One", due:20, src:"plan", t:"Get started with Claude Cowork", d:"Start with the on-demand 15-minute video, then join a live session if you want hands-on support.", r:"Getting Started with Claude Cowork"},
   {id:"h-openqa", st:"month1", sec:"Month One", due:25, src:"plan", t:"Explore Open Q&A", d:"A shared space to ask our leaders questions and learn more about our business, culture, and decisions through open dialogue.", r:"Open Q&A"},
-  {id:"h-capstone", st:"month23", sec:"Months Two and Three", due:75, src:"plan", t:"Get ready to attend your NEC Capstone!", d:"Expect an invitation by email around month three. Timing varies by region. Follow the registration instructions in your invitation.", r:"NEC Capstone Overview"}
+  {id:"h-capstone", st:"month23", sec:"Months Two and Three", due:75, src:"plan", optional:"Encouraged, not required", optSrc:"hmc", t:"Get ready to attend your NEC Capstone!", d:"Expect an invitation by email around month three. Timing varies by region. Follow the registration instructions in your invitation.", r:"NEC Capstone Overview"}
 ];
 
 // Conversations both sides share. Times are fictional.
@@ -142,11 +142,107 @@ const SUGGEST = {
 };
 const welcomeDraft = (first, team) => `${first}, we’re so glad you’re joining ${team}. Your first few weeks are about context and people, not output. This plan is where we’ll keep track of it together.`;
 
-// Open decisions that this prototype can't settle
+/* ================= V7 additions =================
+   V7 changes presentation only. Exact source wording stays in t and d above and shows when a person opens an item.
+   The short labels, "why" lines and owner lines below are our plain-language framing (Proposed), except where src says otherwise. */
+
+// Manager items in plain words, with who actually owns each action
+const MGR_CANVAS = {
+  "m-loc":{short:"Confirm where Maya will work", owner:"You", next:"If there’s no Netflix office nearby, your HRBP and Employee Services confirm employment details.", nextSrc:"hmc"},
+  "m-ticket":{short:"Complete Maya’s New Hire Ticket", owner:"You, in Workday", next:"N-Tech then sets up and ships Maya’s laptop. N-Tech owns the setup itself.", nextSrc:"hmc", doneLabel:"I’ve completed it in Workday", system:"Workday"},
+  "m-firstday":{short:"Plan Maya’s first day", owner:"You", next:"For a desk or building request, use the Workplace Help Form. The Workplace team handles it.", nextSrc:"hmc"},
+  "m-email":{short:"Send Maya a personal welcome", owner:"You, from your own email", next:"Use the “We’re Excited for You to Join Netflix!” template. This demo doesn’t send email.", nextSrc:"hmc", doneLabel:"I’ve sent it"},
+  "m-plan":{short:"Share Maya’s plan with her", owner:"You"},
+  "m-colleagues":{short:"Choose colleagues for Maya to meet", owner:"You"},
+  "m-hub":{short:"Get familiar with the NEC Onboarding Hub", owner:"You"},
+  "m-share":{short:"Share Maya’s plan with your team", owner:"You"},
+  "m-welcome":{short:"Hold your welcome 1:1 with Maya", owner:"You and Maya"},
+  "m-groups":{short:"Add Maya to groups, channels and meetings", owner:"You"},
+  "m-ntech":{short:"Point Maya to N-Tech help", owner:"You point the way. N-Tech owns the fix.", next:"Access issues go to #ntech-help in Slack.", nextSrc:"hmc"},
+  "m-buddy":{short:"Introduce Maya to her buddy", owner:"You", doneLabel:"I’ve introduced them"},
+  "m-teamwelcome":{short:"Plan a team welcome", owner:"You"},
+  "m-remind":{short:"Remind Maya to write her announcement", owner:"You"},
+  "m-announce":{short:"Send Maya’s announcement to the wider team", owner:"You"},
+  "m-culture":{short:"Talk through the Culture Memo", owner:"You and Maya"},
+  "m-expect":{short:"Agree on role expectations", owner:"You and Maya"},
+  "m-w1check":{short:"Hold a Week One check-in", owner:"You and Maya"},
+  "m-1on1s":{short:"Set up recurring 1:1s", owner:"You"},
+  "m-shadow":{short:"Invite Maya to shadow meetings", owner:"You"},
+  "m-demystify":{short:"Talk through the culture in practice", owner:"You and Maya"},
+  "m-m1":{short:"Hold a Month One reflection", owner:"You and Maya"},
+  "m-m2":{short:"Hold a Month Two reflection", owner:"You and Maya"},
+  "m-capstone":{short:"Help Maya make time for NEC Capstone", owner:"You"},
+  "m-90":{short:"Celebrate Maya’s first 90 days", owner:"You"},
+  "m-m3":{short:"Hold a Month Three reflection", owner:"You and Maya"}
+};
+
+// What each manager page groups together, by stage. Every HM Checklist step stays in the full list either way.
+const MGR_STAGE_VIEW = {
+  week:{title:"first week", sections:[
+    {id:"w-welcome", title:"Welcome her", tasks:["m-welcome","m-share","m-groups","m-ntech"]},
+    {id:"w-people", title:"Introduce her people", tasks:["m-buddy","m-teamwelcome","m-remind","m-announce"]},
+    {id:"w-expect", title:"Set expectations together", tasks:["m-culture","m-expect","m-w1check"]}]},
+  month1:{title:"first month", sections:[
+    {id:"m-stay", title:"Stay close", tasks:["m-1on1s","m-m1"]},
+    {id:"m-doors", title:"Open doors", tasks:["m-shadow"]},
+    {id:"m-cult", title:"Talk about culture", tasks:["m-demystify"]}]},
+  month23:{title:"months two and three", sections:[
+    {id:"t-reflect", title:"Reflect together", tasks:["m-m2","m-m3"]},
+    {id:"t-celebrate", title:"Celebrate and look ahead", tasks:["m-capstone","m-90"]}]}
+};
+
+// New hire items in plain words. help = where to get help; Plan-backed where src says plan.
+const NTECH_HELP = {text:"#ntech-help in Slack", src:"plan"};
+const DEFAULT_HELP = {text:"Ask Jordan or your onboarding buddy", src:"proposed"};
+const HIRE_CARD = {
+  "h-account":{short:"Set up your laptop and Netflix account", why:"Almost everything else this week, from training to Slack, starts here.", help:NTECH_HELP, owner:"N-Tech owns the setup itself.", blockable:true},
+  "h-endpoint":{short:"Install Endpoint Verification", why:"You need it to open the intranet and internal pages.", whySrc:"plan", help:NTECH_HELP},
+  "h-vpn":{short:"Set up the VPN and Go Link Assistant", why:"They give you full access to intranet pages and go/ links.", whySrc:"plan", help:NTECH_HELP},
+  "h-security":{short:"Complete Netflix Security Training", why:"Connect to the VPN first. You can’t open the training without it.", whySrc:"plan"},
+  "h-selfid":{short:"Self ID in Workday"},
+  "h-review":{short:"Walk through your plan with Jordan", why:"Bring your questions. Jordan marks this as held after you meet."},
+  "h-workplace":{short:"Go to your Workplace Session"},
+  "h-workday":{short:"Check your Workday profile"},
+  "h-access":{short:"Set up your building access"},
+  "h-everbridge":{short:"Install the Everbridge app"},
+  "h-buddy":{short:"Meet your onboarding buddy"},
+  "h-announce":{short:"Write your welcome announcement"},
+  "h-benefitsvid":{short:"Watch the Benefits Overview"},
+  "h-benefits":{short:"Enroll in your benefits"},
+  "h-compliance":{short:"Complete assigned compliance trainings"},
+  "h-wfh":{short:"Order work-from-home equipment"},
+  "h-1on1s":{short:"Book 1:1s with the colleagues on your list"},
+  "h-retire":{short:"Enroll in the retirement plan"},
+  "h-cowork":{short:"Get started with Claude Cowork"},
+  "h-openqa":{short:"Explore Open Q&A"},
+  "h-capstone":{short:"Get ready for NEC Capstone"}
+};
+const BLOCK_REASONS = [ // Proposed wording
+  "The “Your Netflix Account” email hasn’t arrived",
+  "I can’t sign in",
+  "My laptop isn’t working or hasn’t arrived",
+  "Something else"
+];
+const CONTRIB_SUGGESTION = "Join next week’s design critique and share one observation about the account settings flow."; // fictional, Proposed
+const BUDDY_WHY = {text:"Helps you settle in and find your way.", src:"plan"};
+
+// Source and version matrix (rule 8 of the V7 brief)
+const SOURCE_MATRIX = [
+  {doc:"New Hire Onboarding Plan & Checklist V2", version:"Review copy, Dec 14, 2026", status:"Draft under review. Dec 15 content-lock edits applied from meeting notes. The live locked copy hasn’t been compared yet.", used:"New hire steps, section names, journey titles"},
+  {doc:"Hiring Manager Checklist", version:"Review copy, Dec 14, 2026", status:"Draft under review. Final Month Three wording not yet seen.", used:"All 26 manager steps and the five manager tips"},
+  {doc:"Hiring Manager Onboarding Guide & FAQ", version:"Review copy, Dec 14, 2026", status:"Draft under review.", used:"Planning questions, five practices, the welcome 1:1 question"},
+  {doc:"Onboarding Digital Design Brief", version:"Nov 10, 2026", status:"Reference", used:"The six problems"},
+  {doc:"V7 Experience Reset brief", version:"Dec 21, 2026", status:"Independent UX direction, not approved Netflix policy", used:"Interaction and design rules"}
+];
 const OPEN_DECISIONS = [
-  ["Working name","Greenlight, Opening Credits or First Act."],
-  ["Benefits and retirement wording","The final global wording lives in the live Plan in Netflix Drive."],
-  ["Month Three reflection wording","Cherliza’s final wording lives in the live HM Checklist."],
-  ["Due days inside each section","The Toolkit gives sections, not days. The days here are our proposal."],
-  ["NEC Capstone 2027 dates","Not shown until confirmed with Alyssa."]
+  ["Work authorization (I-9) step","Meeting notes from Dec 15 say it was removed at content lock, but later December revisions may differ. This demo doesn’t show it as a requirement and doesn’t state that it was removed, until the signed-off source is confirmed."],
+  ["Applicability labels","Labels like “if you work in an office” may differ between revisions. This demo shows one fictional US and Canada, office-based hire. Other roles and regions are open questions, not coded rules."],
+  ["Benefits and retirement wording","The final global wording lives in the live Plan."],
+  ["Month Three reflection wording","Cherliza’s final wording lives in the live Hiring Manager Checklist."],
+  ["Help before a new hire can reach Slack","The Plan names #ntech-help in Slack. What a new hire does if they can’t sign in yet needs N-Tech’s confirmation. “Jordan can raise it for you” is our proposal."],
+  ["Help routes for non-technical steps","“Ask Jordan or your onboarding buddy” is our proposal."],
+  ["Due days within each period","The Toolkit gives periods, not days. The days here are our proposal."],
+  ["NEC Capstone 2027 dates","Not shown until confirmed."],
+  ["Approved Netflix footage","One placeholder only. It needs cleared footage, and an activity, before it can claim to teach culture in practice."],
+  ["Working name","Greenlight, Opening Credits or First Act."]
 ];

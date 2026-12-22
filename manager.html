@@ -3,190 +3,346 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Greenlight · Hiring manager · V6.1</title>
-<link rel="stylesheet" href="css/app.css">
+<title>Get Maya ready · Greenlight</title>
+<link rel="stylesheet" href="css/v7.css">
 </head>
-<body>
+<body class="page-manager">
 <a class="skip" href="#app">Skip to main content</a>
-<div class="proto" role="note">Prototype V6.1 · Fictional people and dates · Nothing is sent or connected to Netflix systems</div>
-<header>
-  <div class="wrap bar">
-    <div class="brand" id="brand"></div>
-    <span class="who" id="who"></span>
-    <nav aria-label="Manager sections"><div role="tablist" id="tabs" style="display:flex;gap:4px"></div></nav>
-    <div class="spacer"></div>
-    <a class="pill" id="otherPage" href="hire.html" target="_blank" rel="noopener"></a>
-  </div>
-</header>
-<div class="demo" aria-label="Demo controls" role="region"><div class="wrap" id="demo"></div></div>
-<main class="wrap" id="app" tabindex="-1"></main>
-<div id="live" class="visually-hidden" aria-live="polite" style="position:absolute;left:-9999px"></div>
-<div id="toast" class="toast" hidden></div>
-<footer><div class="wrap" id="foot"></div></footer>
+<header class="top"><div class="col"><span class="brand" id="brand">Greenlight</span><span class="for" id="for"></span></div></header>
+<main id="app" class="col" tabindex="-1"></main>
+<footer class="col foot">
+  <p class="fine">Prototype · fictional people and dates · saved only in this browser</p>
+  <div id="demo" class="demo"></div>
+</footer>
+<div id="live" class="sr" aria-live="polite"></div>
+<div id="toast" class="toast" aria-hidden="true" hidden></div>
+<div id="overlay" class="overlay" hidden></div>
 <script src="js/content.js"></script>
 <script src="js/store.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/views.js"></script>
 <script>
 "use strict";
-const UI = uiState("manager", {view:"today", agenda:null, skip:[]});
-const H = PEOPLE.hire, M = PEOPLE.manager;
-let timer = null;
+const UI = uiState("manager", {open:{}, rows:{}, week:false, demo:false, preview:false, q:""});
+let view = location.hash === "#all" ? "all" : "home";
+let timer = null, pendingRender = false, lastTrigger = null;
 
-function header(){
-  document.getElementById("brand").innerHTML = esc(PRODUCT.toUpperCase()) + "<small>Onboarding</small>";
-  document.getElementById("who").textContent = `Hiring manager · ${M.first} ${M.last}`;
-  document.getElementById("otherPage").textContent = `Open ${H.first}'s view ↗`;
-  const tabs = [["today","Today"],["plan",`${H.first}'s plan`],["checklist","Checklist"]];
-  document.getElementById("tabs").innerHTML = tabs.map(([k,l]) => `<button role="tab" aria-selected="${UI.get("view")===k}" data-action="view:${k}">${esc(l)}</button>`).join("");
-  document.getElementById("demo").innerHTML = demoBar();
-  document.getElementById("foot").innerHTML = footNote();
+// ---------- small pieces ----------
+const isOpen = id => !!UI.get("open")[id];
+const setOpen = (id, v) => { const o = Object.assign({}, UI.get("open")); o[id] = v; UI.set("open", o); };
+const rowOpen = id => !!UI.get("rows")[id];
+const setRow = (id, v) => { const o = Object.assign({}, UI.get("rows")); o[id] = v; UI.set("rows", o); };
+const shortOf = id => (MGR_CANVAS[id] && MGR_CANVAS[id].short) || (mtask(id) || {}).t || "";
+const prepLabel = i => i.label || shortOf(i.id);
+
+function doneText(s, t){
+  if (t.kind === "planSent") return `Done · you shared the plan on ${fmtDay(s.plan.sharedDay)}`;
+  if (t.kind === "colleagues") return `Done · the plan lists ${namedColleagues(s).length} colleagues`;
+  if (t.kind && t.kind.startsWith("conv:")) return "Done · you marked it as held";
+  const c = MGR_CANVAS[t.id] || {};
+  return `Marked done by you on ${fmtDay(s.mgrDone[t.id])}` + (c.system ? ` · not verified by ${c.system}` : "");
 }
 
-// ---------- Today ----------
-function viewToday(s){
-  const n = managerToday(s, UI.get("skip")), st = stageOf(Math.max(s.day, STAGES[0].from));
-  const also = alsoThisWeek(s, n).filter(t => !UI.get("skip").includes(t.id));
-  const startsIn = s.day < 1 ? `${H.first} starts in ${1 - s.day} day${1 - s.day === 1 ? "" : "s"}` : `${H.first}'s ${s.day === 1 ? "first day" : "Day " + s.day}`;
-  const hireSt = stageOf(Math.max(1, s.day)), hp = progress(s, "hire", hireSt.id), mp = progress(s, "mgr", st.id);
-  const nc = nextConversation(s);
-  const open = UI.get("agenda");
-  let primary = "", secondary = "";
-  if (n.type === "conv") { primary = `<button class="btn" data-action="agenda:${n.conv.id}">${open === n.conv.id ? "Hide the agenda" : "Open the agenda"}</button>`; secondary = `<button class="btn ghost" data-action="held:${n.conv.id}">Mark as held</button>`; }
-  else if (n.type === "task" && n.task.kind === "planSent") { primary = `<button class="btn" data-action="view:plan">${s.plan.status === "draft" && !s.plan.welcome && !s.plan.expectations.length ? "Start the plan" : "Continue the plan"}</button>`; secondary = `<span class="meta">${readiness(s).pct}% ready</span>`; }
-  else if (n.type === "task" && n.task.kind === "colleagues") { primary = `<button class="btn" data-action="view:plan">Add colleagues to the plan</button>`; }
-  else if (n.type === "task" && n.task.kind && n.task.kind.startsWith("conv:")) { const id = n.task.kind.slice(5); primary = `<button class="btn" data-action="agenda:${id}">Open the agenda</button>`; secondary = `<button class="btn ghost" data-action="held:${id}">Mark as held</button>`; }
-  else if (n.type === "task") { primary = `<button class="btn" data-action="done:${n.task.id}">Mark done</button>`; secondary = `<button class="btn ghost" data-action="skip:${n.task.id}">Not now</button>`; }
-  const agendaConv = open && CONVERSATIONS.find(c => c.id === open);
-  return `
-  <p class="greet">${esc(fmtLong(s.day))} · ${esc(startsIn)}</p>
-  <h1>Good morning, ${esc(M.first)}.</h1>
-  <div class="today" style="margin-top:20px">
-    <div>
-      <section class="hero" aria-labelledby="next-title">
-        <div class="kicker">Your next step ${n.timing && n.timing.text ? `<span class="chip ${n.timing.key}">${esc(n.timing.text)}</span>` : ""}</div>
-        <h2 id="next-title" tabindex="-1">${esc(n.title)}${srcTag(n.src)}</h2>
-        <p class="why">${esc(n.why)}</p>
-        <div class="actions">${primary}${secondary}</div>
-        ${agendaConv ? `<div class="agenda" id="agenda"><h3>Agenda${srcTag("proposed")}</h3><pre>${esc(agendaText(s, agendaConv))}</pre><div class="actions"><button class="btn sm" data-action="copy:${agendaConv.id}">Copy agenda</button>${s.conv[agendaConv.id] && s.conv[agendaConv.id].held != null ? "" : `<button class="btn sm ghost" data-action="held:${agendaConv.id}">Mark as held</button>`}</div></div>` : ""}
-      </section>
-      <h2>Also this week</h2>
-      ${also.length ? `<div class="card">${also.map(t => taskRow(s, t, "mgr")).join("")}</div>` : `<p class="meta">Nothing else this week.</p>`}
-      ${UI.get("skip").length ? `<p><button class="linkbtn" data-action="unskip">Show the ${UI.get("skip").length} step${UI.get("skip").length > 1 ? "s" : ""} you set aside</button></p>` : ""}
-    </div>
-    <aside class="side" aria-label="${esc(H.first)} at a glance">
-      <div class="card">
-        <h3>${esc(H.first)} ${esc(H.last)}</h3><p class="meta" style="margin-top:0">${esc(H.role)}, ${esc(H.team)}</p>
-        <div class="stat"><span>Plan</span><b>${s.plan.status === "sent" ? (s.plan.viewedDay != null ? `Opened ${esc(fmtDay(s.plan.viewedDay))}` : `Sent ${esc(fmtDay(s.plan.sentDay))}`) : "Not sent yet"}</b></div>
-        ${s.day >= 1 ? `<div class="stat"><span>${esc(H.first)}'s ${esc(hireSt.label)}</span><b>${hp.done} of ${hp.total} done</b></div>` : ""}
-        <div class="stat"><span>Your ${esc(st.label)}</span><b>${mp.done} of ${mp.total} done</b></div>
-        ${nc ? `<div class="stat"><span>Next conversation</span><b>${esc(fmtDay(nc.day))}</b></div>` : ""}
-        ${s.blockers.some(b => b.status === "open") ? `<div class="stat"><span>Needs you</span><b style="color:var(--amber)">${esc(H.first)} is stuck</b></div>` : ""}
+// One responsibility row: plain label and owner first, the source wording when opened
+function row(s, id, inner){
+  const t = mtask(id), c = MGR_CANVAS[id] || {}, done = mgrDone(s, t), open = rowOpen(id);
+  let action = "";
+  if (t.kind && t.kind.startsWith("conv:")) action = done ? "" : `<button type="button" class="btn strong" data-action="held:${t.kind.slice(5)}">Mark as held</button>`;
+  else if (t.kind === "planSent" || t.kind === "colleagues") action = "";
+  else if (t.kind === "buddy" && !s.plan.buddy) action = "";
+  else action = done ? `<button type="button" class="btn quiet" data-action="undo:${id}">Undo</button>` : `<button type="button" class="btn strong" data-action="done:${id}">${esc(c.doneLabel || "Mark as done")}</button>`;
+  const conv = t.kind && t.kind.startsWith("conv:") ? CONVERSATIONS.find(x => x.id === t.kind.slice(5)) : null;
+  return `<div class="row${done ? " is-done" : ""}" id="row-${id}">
+    <span class="dot" aria-hidden="true">${done ? "✓" : ""}</span>
+    <div class="row-main">
+      <h3><button type="button" class="row-btn" data-action="row:${id}" aria-expanded="${open}" aria-controls="rowb-${id}">${esc(c.short || t.t)}<span class="sr">${done ? ", done" : ""}</span></button></h3>
+      <p class="owner">${esc(c.owner || "You")}</p>
+      ${done ? `<p class="state">${esc(doneText(s, t))}</p>` : ""}
+      <div class="row-body" id="rowb-${id}"${open ? "" : " hidden"}>
+        ${c.next ? `<p>${esc(c.next)}</p>` : ""}
+        ${conv ? `<p><strong>When:</strong> ${esc(fmtLong(conv.day))}, ${esc(timeLabel(conv.time))}, ${conv.mins} minutes</p>
+          ${conv.src === "open" ? `<p class="meta">Final wording for this conversation is still to be decided.</p>` : `<p><strong>A question to ask:</strong> “${esc(conv.ask)}”</p>`}
+          ${conv.id === "welcome" ? `<p><strong>Walk through together:</strong> your welcome note, early priorities, what success looks like, a first chance to contribute, and who ${esc(H.first)} will meet.</p>` : ""}` : ""}
+        ${inner || ""}
+        <div class="source"><p class="src-line">From the Hiring Manager Checklist ${srcTag(t.src)}</p><p class="q">“${esc(t.t)}”</p><p>${esc(t.d)}</p>${t.r ? `<p class="meta">Resource: ${esc(t.r)}</p>` : ""}</div>
+        ${action ? `<div class="actions">${action}</div>` : ""}
       </div>
-      <div class="card"><h3>From the HM Checklist${srcTag("hmc")}</h3><p class="tip">${esc(MGR_TIPS[st.id])}</p></div>
-    </aside>
-  </div>`;
-}
-
-// ---------- Plan editor ----------
-function listEditor(s, key, label, max, hint){
-  const arr = s.plan[key];
-  const left = SUGGEST[key].filter(x => !arr.includes(x));
-  return `<section aria-labelledby="h-${key}"><h2 id="h-${key}">${esc(label)}</h2><p class="meta">${esc(hint)}</p>
-    ${arr.map((x, i) => `<div class="rowedit"><input type="text" aria-label="${esc(label)} ${i + 1}" data-list="${key}" data-i="${i}" value="${esc(x)}"><button class="iconbtn" aria-label="Remove ${esc(label)} ${i + 1}" data-action="del:${key}:${i}">✕</button></div>`).join("")}
-    ${arr.length < max ? `<div class="sugs">${left.map(x => `<button class="sug" data-action="sug:${key}" data-val="${esc(x)}">+ ${esc(x)}</button>`).join("")}<button class="sug" data-action="add:${key}">+ Write your own</button></div>` : ""}
-    ${srcLine("Suggestions are proposed wording", "proposed")}</section>`;
-}
-function viewPlan(s){
-  const p = s.plan, r = readiness(s), sent = p.status === "sent";
-  const left = SUGGEST.colleagues.filter(c => !p.colleagues.some(x => x.name === c[0]));
-  return `<div class="kicker">${sent ? `Sent ${esc(fmtDay(p.sentDay))}${p.version > 1 ? ` · updated ${p.version - 1}×` : ""}` : "Draft"}</div>
-  <h1>${esc(H.first)}'s onboarding plan</h1>
-  <p class="lede">Everything here shows up on ${esc(H.first)}'s page. The Toolkit steps are already in it; add the personal parts only you can write.${srcTag("hmc")}</p>
-  <div class="editor">
-    <div>
-      <section aria-labelledby="h-welcome"><h2 id="h-welcome">Welcome note</h2><p class="meta">The first thing ${esc(H.first)} reads.</p>
-        <textarea id="welcome" data-field="welcome" aria-labelledby="h-welcome" placeholder="A few warm sentences in your own words.">${esc(p.welcome)}</textarea>
-        ${p.welcome.trim() ? "" : `<button class="linkbtn" data-action="draft">Start me off with a draft</button>`}</section>
-      ${listEditor(s, "expectations", "Role expectations", 5, "3 to 5 ways the role makes an impact.")}
-      ${listEditor(s, "priorities", "First priorities", 3, "2 to 3 things to focus on in the first 30 days.")}
-      <section aria-labelledby="h-buddy"><h2 id="h-buddy">Onboarding buddy</h2><p class="meta">Someone who knows the team and can make time across the first 90 days.${srcTag("guide")}</p>
-        <input type="text" id="buddy" data-field="buddy" aria-labelledby="h-buddy" value="${esc(p.buddy)}" placeholder="Name">
-        ${p.buddy ? "" : `<div class="sugs">${SUGGEST.buddies.map(b => `<button class="sug" data-action="buddy" data-val="${esc(b[0])}">+ ${esc(b[0])} · ${esc(b[1])}</button>`).join("")}</div>`}</section>
-      <section aria-labelledby="h-col"><h2 id="h-col">Stunning colleagues to meet</h2><p class="meta">Include why each meeting matters.${srcTag("hmc")}</p>
-        ${p.colleagues.map((c, i) => `<div class="card" style="padding:12px;margin:8px 0"><div class="rowedit"><input type="text" aria-label="Colleague ${i + 1} name" data-col="name" data-i="${i}" value="${esc(c.name)}" placeholder="Name"><input type="text" aria-label="Colleague ${i + 1} role" data-col="role" data-i="${i}" value="${esc(c.role)}" placeholder="Role"><button class="iconbtn" aria-label="Remove colleague ${i + 1}" data-action="delcol:${i}">✕</button></div><input type="text" aria-label="Why ${esc(c.name || "they")} should meet ${esc(H.first)}" data-col="why" data-i="${i}" value="${esc(c.why)}" placeholder="Why they should meet"></div>`).join("")}
-        <div class="sugs">${left.map(c => `<button class="sug" data-action="col" data-val="${esc(c[0])}">+ ${esc(c[0])} · ${esc(c[1])}</button>`).join("")}<button class="sug" data-action="addcol">+ Someone else</button></div></section>
-      <details><summary class="meta" style="cursor:pointer">Questions to think about${srcTag("guide")}</summary><ul>${PLAN_PROMPTS.map(q => `<li class="meta">${esc(q)}</li>`).join("")}</ul></details>
-      <div class="sendbar"><div class="grow"><strong>${r.pct}% ready</strong><div class="meter" role="progressbar" aria-label="Plan readiness" aria-valuenow="${r.pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${r.pct}%"></span></div><span class="meta">${r.missing.length ? "Still to add: " + esc(r.missing.join(", ")) + ". You can send now and add them later." : "Everything’s in."}</span></div>
-        <button class="btn" data-action="send">${sent ? `Send the update to ${esc(H.first)}` : `Send to ${esc(H.first)}`}</button></div>
     </div>
-    <aside class="preview" aria-label="What ${esc(H.first)} will see"><div class="kicker">What ${esc(H.first)} will see</div><div class="phone" id="preview">${planPreview(s)}</div></aside>
   </div>`;
 }
 
-// ---------- Checklist ----------
-function viewChecklist(s){
-  return `<div class="kicker">Hiring Manager Checklist${srcTag("hmc")}</div><h1>Everything, by section</h1>
-  <p class="lede">Steps tied to the plan or a conversation check themselves off. You can tick the rest here or from Today.</p>
-  ${STAGES.map(st => { const list = MGR_TASKS.filter(t => t.st === st.id), pr = progress(s, "mgr", st.id);
-    return `<div class="sec-h"><h2>${esc(st.label)}</h2><span class="meta">${pr.done} of ${pr.total} done${st.hint ? " · " + esc(st.hint) : ""}</span></div>
-    <p class="tip">${esc(MGR_TIPS[st.id])}</p><div class="card" style="margin-top:10px">${list.map(t => taskRow(s, t, "mgr", true)).join("")}</div>`; }).join("")}`;
+function section(n, id, title, status, body){
+  const open = isOpen(id);
+  return `<section class="psec${open ? " is-open" : ""}" aria-labelledby="sh-${id}">
+    <h2 id="sh-${id}"><button type="button" class="sec-btn" data-action="sec:${id}" aria-expanded="${open}" aria-controls="sb-${id}">${n ? `<span class="num" aria-hidden="true">${n}</span>` : ""}<span>${esc(title)}</span></button></h2>
+    <p class="sec-status">${status}</p>
+    <div class="sec-body" id="sb-${id}"${open ? "" : " hidden"}>${body}</div>
+  </section>`;
+}
+const statusFor = items => { const n = items.find(i => !i.done); return n ? `Next: ${esc(prepLabel(n))}` : `<span class="ok">✓ All set</span>`; };
+
+// ---------- Make it personal: the four first-pass edits ----------
+function personalBody(s){
+  const P = s.plan;
+  const list = (key, legend, hint, label, max) => {
+    const arr = P[key].length ? P[key] : [""];
+    return `<fieldset class="field"><legend>${esc(legend)} <span class="hint-inline">${esc(hint)}</span></legend>
+      ${arr.map((v, i) => `<input type="text" id="f-${key}-${i}" data-list="${key}" data-i="${i}" value="${esc(v)}" aria-label="${esc(label)} ${i + 1}">`).join("")}
+      ${arr.length < max ? `<button type="button" class="btn quiet small" data-action="add:${key}">Add ${key === "priorities" ? "a priority" : "another"}</button>` : ""}
+    </fieldset>`;
+  };
+  return `<p class="hint">Four things make the plan ${esc(H.first)}’s own. Each one starts as a draft, so change anything that doesn’t sound like you.</p>
+    <div class="field"><label for="f-welcome">A welcome in your words</label><textarea id="f-welcome" data-field="welcome" rows="3">${esc(P.welcome)}</textarea></div>
+    ${list("priorities", "Early priorities", "2 or 3", "Early priority", 3)}
+    ${list("expectations", "What success looks like", "1 to 3", "What success looks like, item", 3)}
+    <div class="field"><label for="f-contribution">A first chance to contribute</label>
+      <input type="text" id="f-contribution" data-field="contribution" value="${esc(P.contribution)}" aria-describedby="contrib-hint">
+      <p class="hint" id="contrib-hint">If you leave this empty, ${esc(H.first)} sees “To discuss at your first 1:1.”</p>
+      ${P.contribution.trim() ? "" : `<button type="button" class="btn quiet small" data-action="usesug">Use a suggestion: “${esc(CONTRIB_SUGGESTION)}”</button>`}</div>
+    <details class="prompts"><summary>Questions that help, from the Hiring Manager Guide</summary><ul>${PLAN_PROMPTS.map(p => `<li>${esc(p)}</li>`).join("")}</ul></details>
+    <div class="actions">
+      <button type="button" class="btn quiet" data-action="preview">See what ${esc(H.first)} will see</button>
+      ${planShared(s) ? `<p class="ok">Shared with ${esc(H.first)} on ${esc(fmtDay(P.sharedDay))}. Your changes show on her page right away.</p>`
+        : `<button type="button" class="btn strong" data-action="share">Share with ${esc(H.first)}</button>`}
+    </div>`;
 }
 
-function render(){
-  const s = Store.get();
-  applyTheme(); header();
-  const v = UI.get("view");
-  document.getElementById("app").innerHTML = v === "plan" ? viewPlan(s) : v === "checklist" ? viewChecklist(s) : viewToday(s);
+// ---------- Bring people together ----------
+function buddyBody(s){
+  const P = s.plan;
+  if (P.buddy) return `<p><strong>${esc(P.buddy)}</strong> is ${esc(H.first)}’s onboarding buddy. You’ll introduce them in week one.</p>
+    <button type="button" class="btn quiet small" data-action="buddyclear">Choose someone else</button>`;
+  return `<p class="hint">Someone on the team who helps ${esc(H.first)} settle in. Pick one, or type a name.</p>
+    <div class="choices" id="buddy-choices">${SUGGEST.buddies.map((b, i) => `<button type="button" class="choice" data-action="buddy:${i}">${esc(b[0])}<span>${esc(b[1])}</span></button>`).join("")}</div>
+    <div class="inline"><label for="f-buddy">Someone else</label><input type="text" id="f-buddy"><button type="button" class="btn quiet small" data-action="buddyother">Confirm</button></div>`;
 }
+function colleaguesBody(s){
+  const cols = s.plan.colleagues, names = cols.map(c => c.name);
+  const sug = SUGGEST.colleagues.filter(c => !names.includes(c[0]));
+  return `${cols.length ? `<ul class="cols">${cols.map((c, i) => `<li><p><strong>${esc(c.name)}</strong>${c.role ? ", " + esc(c.role) : ""}</p>
+      <label for="f-why-${i}">Why ${esc(c.name.split(" ")[0])} matters</label><input type="text" id="f-why-${i}" data-colwhy="${i}" value="${esc(c.why)}">
+      <button type="button" class="btn quiet small" data-action="delcol:${i}" aria-label="Remove ${esc(c.name)}">Remove</button></li>`).join("")}</ul>` : `<p class="hint">Two or three people ${esc(H.first)} should meet early, and why each one matters.</p>`}
+    ${cols.length < 3 ? `<div class="choices" id="col-sugs">${sug.map(c => `<button type="button" class="choice" data-action="col:${esc(c[0])}">Add ${esc(c[0])}<span>${esc(c[1])}</span></button>`).join("")}</div>` : ""}`;
+}
+function welcomeBody(s){
+  const c = CONVERSATIONS[0];
+  return `<p>Welcome 1:1 · ${esc(fmtLong(c.day))} · ${esc(timeLabel(c.time))} · ${c.mins} minutes</p>
+    <p class="hint">Walk ${esc(H.first)} through her plan and answer questions. This demo doesn’t touch anyone’s calendar.</p>
+    ${s.plan.welcomeBookedDay != null ? `<p class="ok">On both calendars · marked by you</p>` : `<button type="button" class="btn strong" data-action="book">It’s on both our calendars</button>`}`;
+}
+function peopleBody(s){
+  return `<div class="sub" id="p-buddy"><h3>Onboarding buddy</h3>${buddyBody(s)}</div>
+    <div class="sub" id="p-cols"><h3>Colleagues to meet <span class="hint-inline">2 or 3</span></h3>${colleaguesBody(s)}</div>
+    <div class="sub" id="p-welcome"><h3>Your first welcome conversation</h3>${welcomeBody(s)}</div>`;
+}
+
+// ---------- the main page ----------
+function notice(s){
+  const b = openBlocker(s);
+  if (!b) return "";
+  return `<section class="notice" aria-labelledby="notice-h">
+    <h2 id="notice-h">${esc(H.first)}’s technology setup is blocked</h2>
+    <p>${esc(H.first)} marked it blocked ${b.day === s.day ? "today" : "on " + esc(fmtDay(b.day))}. N-Tech owns the fix, and ${esc(H.first)} has the #ntech-help route. Follow-up pending.</p>
+    <p>${b.contactedDay != null ? `${esc(H.first)} has contacted N-Tech.` : `${esc(H.first)} hasn’t contacted N-Tech yet. If she can’t reach Slack, you can raise it in #ntech-help for her.`}</p>
+    ${b.mgrSeenDay != null ? `<p class="ok">You let ${esc(H.first)} know you’ve seen it.</p>` : `<button type="button" class="btn quiet" data-action="seen">Let ${esc(H.first)} know I’ve seen it</button>`}
+  </section>`;
+}
+function weekPanel(s){
+  const P = s.plan, c = CONVERSATIONS;
+  const items = [
+    [`${fmtDay(1)} · ${timeLabel(c[0].time)}`, `Your welcome 1:1 with ${H.first}`],
+    [fmtDay(1), `${H.first} sets up her laptop and account. N-Tech owns the setup.`],
+    ...(applies(htask("h-workplace")) ? [[fmtDay(1), `${H.first} goes to her Workplace Session`]] : []),
+    [fmtDay(mtask("m-buddy").due), `You introduce ${H.first} to ${P.buddy || "her buddy"}`],
+    [fmtDay(mtask("m-teamwelcome").due), "A team welcome, planned by you"],
+    [`${fmtDay(c[1].day)} · ${timeLabel(c[1].time)}`, "Week One check-in with you"]];
+  return `<div class="week" id="week-panel"><h2 id="week-h" tabindex="-1">${esc(H.first)}’s first week</h2>
+    <ol class="timeline">${items.map(i => `<li><span class="d">${esc(i[0])}</span><span>${esc(i[1])}</span></li>`).join("")}</ol>
+    <p class="meta">Suggested days are our proposal. The Toolkit sets the week, not the day.</p>
+    <button type="button" class="btn quiet" data-action="preview">See what ${esc(H.first)} will see</button></div>`;
+}
+
+function home(s){
+  const pre = s.day < 1, d = 1 - s.day;
+  let kicker, h1, sub, lede, cta = "", secs = "";
+  if (pre) {
+    kicker = `Get ${H.first} ready`; h1 = `${H.first} joins in ${numWord(d)} day${d === 1 ? "" : "s"}.`; sub = "Let’s make sure she feels ready.";
+    lede = `${H.role}, ${H.team} · starts ${fmtLong(1)}`;
+    const items = prepItems(s), n = nextPrep(s);
+    cta = n ? `<button type="button" class="btn primary" id="cta" data-action="continue">Continue preparing ${esc(H.first)}</button><p class="cta-next">Next: ${esc(prepLabel(n))}</p>`
+      : `<button type="button" class="btn primary" id="cta" data-action="week" aria-expanded="${!!UI.get("week")}" aria-controls="week-panel">Review ${esc(H.first)}’s first week</button>${UI.get("week") ? weekPanel(s) : ""}`;
+    const by = sec => items.filter(i => i.sec === sec);
+    secs = section(1, "ready", "Ready for Day One", statusFor(by("ready")), ["m-loc","m-ticket","m-firstday","m-email"].map(id => row(s, id)).join(""))
+      + section(2, "personal", "Make it personal", statusFor(by("personal")), personalBody(s))
+      + section(3, "people", "Bring people together", statusFor(by("people")), peopleBody(s));
+  } else {
+    const v = mgrSections(s), k = mgrStageKey(s.day);
+    kicker = s.day === 1 ? "Day One" : `Day ${s.day} · ${fmtLong(s.day)}`;
+    h1 = s.day === 1 ? `${H.first} starts today.` : `${H.first}’s ${v.title}.`;
+    sub = s.day === 1 ? "Let’s make her first day feel easy." : {week:"Help her settle in.", month1:"Keep her momentum going.", month23:"Help her connect the dots."}[k];
+    lede = s.day === 1 ? `${fmtLong(1)} · ${H.role}, ${H.team}` : `${H.role}, ${H.team}`;
+    const n = nextMgrTask(s);
+    cta = n ? `<button type="button" class="btn primary" id="cta" data-action="continue">Continue with ${esc(H.first)}’s ${esc(v.title)}</button><p class="cta-next">Next: ${esc(shortOf(n.id))}</p>`
+      : `<p class="calm" id="cta" tabindex="-1">You’re all set for now. Anything new will show up here.</p>`;
+    secs = v.sections.map((sec, i) => {
+      const nx = sec.tasks.find(id => !mgrDone(s, mtask(id)));
+      const inner = id => id === "m-plan" ? personalBody(s) : id === "m-colleagues" ? colleaguesBody(s) : (id === "m-buddy" && !s.plan.buddy) ? buddyBody(s) : "";
+      return section(sec.id === "left" ? 0 : i + (v.sections[0].id === "left" ? 0 : 1), sec.id, sec.title, nx ? `Next: ${esc(shortOf(nx))}` : `<span class="ok">✓ All set</span>`, sec.tasks.map(id => row(s, id, inner(id))).join(""));
+    }).join("");
+  }
+  return `<p class="kicker">${esc(kicker)}</p>
+    <h1 id="page-title" tabindex="-1">${esc(h1)} <span class="h1-sub">${esc(sub)}</span></h1>
+    <p class="lede">${esc(lede)}</p>
+    ${notice(s)}
+    <div class="cta-wrap">${cta}</div>
+    <div class="sections">${secs}</div>
+    <p class="more"><a class="quietlink" href="#all" data-action="all">All responsibilities &amp; source details</a></p>`;
+}
+
+// ---------- secondary: every responsibility, grouped by its original period ----------
+function full(s){
+  const q = (UI.get("q") || "").toLowerCase();
+  const frow = t => {
+    const c = MGR_CANVAS[t.id] || {}, done = mgrDone(s, t);
+    const linked = t.kind === "planSent" ? "Completes when you share the plan" : t.kind === "colleagues" ? "Completes when the plan lists 2 colleagues" : t.kind && t.kind.startsWith("conv:") ? "Completes when you mark the conversation as held" : "";
+    let action = "";
+    if (t.kind && t.kind.startsWith("conv:")) action = done || s.day < 1 ? "" : `<button type="button" class="btn small" data-action="held:${t.kind.slice(5)}" aria-label="Mark as held: ${esc(t.t)}">Mark as held</button>`;
+    else if (!linked) action = done ? `<button type="button" class="btn quiet small" data-action="undo:${t.id}" aria-label="Undo: ${esc(t.t)}">Undo</button>` : `<button type="button" class="btn small" data-action="done:${t.id}" aria-label="Mark as done: ${esc(t.t)}">Mark as done</button>`;
+    return `<li class="frow" data-search="${esc((t.t + " " + t.d + " " + (t.r || "") + " " + (c.short || "")).toLowerCase())}">
+      <div class="frow-main"><p class="ftitle">${esc(t.t)} ${srcTag(t.src)}</p><p class="fdesc">${esc(t.d)}</p>
+        <p class="fmeta"><span>Owner: ${esc(c.owner || "You")}</span>${t.r ? `<span>Resource: ${esc(t.r)}</span>` : ""}<span>Suggested timing: ${esc(fmtDay(t.due))} ${srcTag("proposed")}</span>${linked ? `<span>${esc(linked)}</span>` : ""}</p></div>
+      <div class="frow-side">${done ? `<span class="ok">${esc(doneText(s, t))}</span>` : `<span class="meta">Open</span>`}${action}</div></li>`;
+  };
+  return `<p><a class="back" href="#" data-action="home">← Back to ${s.day < 1 ? `Get ${esc(H.first)} ready` : `${esc(H.first)}’s page`}</a></p>
+    <h1 id="page-title" tabindex="-1">All responsibilities &amp; source details</h1>
+    <p class="lede">Every step from the Hiring Manager Checklist, grouped by its original period. The main page shows only what matters now; nothing was removed.</p>
+    <div class="search"><label for="q">Search responsibilities</label><input type="search" id="q" value="${esc(UI.get("q") || "")}" aria-describedby="q-count"><p id="q-count" class="meta" aria-live="polite"></p></div>
+    ${STAGES.map(st => `<section class="fsec" aria-labelledby="fs-${st.id}"><h2 id="fs-${st.id}">${esc(st.label)}${st.hint ? ` <span class="hint-inline">${esc(st.hint)}</span>` : ""}</h2>
+      <p class="tip"><strong>Manager tip:</strong> ${esc(MGR_TIPS[st.id])} ${srcTag("hmc")}</p>
+      <ul class="flist">${MGR_TASKS.filter(t => t.st === st.id).map(frow).join("")}</ul></section>`).join("")}
+    <section aria-labelledby="f-guide"><h2 id="f-guide">Five things good managers do ${srcTag("guide")}</h2>
+      <ol class="practices">${GUIDE_PRACTICES.map(p => `<li><strong>${esc(p[0])}</strong> ${esc(p[1])}</li>`).join("")}</ol></section>
+    ${register("manager")}`;
+}
+function applySearch(){
+  const q = (UI.get("q") || "").trim().toLowerCase(); let shown = 0;
+  document.querySelectorAll(".fsec").forEach(sec => {
+    let n = 0; sec.querySelectorAll(".frow").forEach(r => { const m = !q || r.dataset.search.includes(q); r.hidden = !m; if (m) n++; });
+    sec.hidden = n === 0; shown += n;
+  });
+  const c = document.getElementById("q-count"); if (c) c.textContent = q ? `${shown} of ${MGR_TASKS.length} responsibilities match.` : `${MGR_TASKS.length} responsibilities.`;
+}
+
+// ---------- preview: the exact page Maya gets ----------
+function openPreview(trigger){
+  lastTrigger = trigger || document.activeElement; UI.set("preview", true); renderPreview();
+  const h = document.getElementById("pv-close"); if (h) h.focus();
+}
+function renderPreview(){
+  const ov = document.getElementById("overlay");
+  if (!UI.get("preview")) { ov.hidden = true; ov.innerHTML = ""; return; }
+  const s = Store.get();
+  ov.hidden = false;
+  ov.innerHTML = `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pv-label">
+    <div class="dialog-bar"><p id="pv-label">What ${esc(H.first)} sees${planShared(s) ? "" : " once you share"} · ${esc(s.day < 1 ? "before Day One" : fmtLong(s.day))}</p>
+      <button type="button" class="btn quiet small" id="pv-close" data-action="closepreview">Close</button></div>
+    <div class="dialog-body hire-surface">${hireHome(s, {preview:true, asShared:true})}</div></div>`;
+}
+function closePreview(){ UI.set("preview", false); renderPreview(); if (lastTrigger && document.body.contains(lastTrigger)) lastTrigger.focus(); else focusEl("#page-title"); }
+
+// ---------- render ----------
+function render(focusSel){
+  const s = Store.get();
+  document.getElementById("for").textContent = `For ${M.first} ${M.last}, hiring manager`;
+  document.title = view === "all" ? "All responsibilities · Greenlight" : (s.day < 1 ? `Get ${H.first} ready · Greenlight` : `${H.first}’s ${mgrSections(s).title} · Greenlight`);
+  document.getElementById("app").innerHTML = view === "all" ? full(s) : home(s);
+  document.getElementById("demo").innerHTML = demoPanel("manager", UI.get("demo"));
+  if (view === "all") applySearch();
+  renderPreview();
+  if (focusSel) focusEl(focusSel);
+}
+Store.subscribe(() => { if (isTyping()) { pendingRender = true; return; } render(); });
+document.addEventListener("focusout", () => setTimeout(() => { if (pendingRender && !isTyping()) { pendingRender = false; render(); } }, 0));
+window.addEventListener("hashchange", () => { const v = location.hash === "#all" ? "all" : "home"; if (v !== view) { view = v; render("#page-title"); } });
+
+// ---------- typing: saves after a short pause, never re-renders under the cursor ----------
+let pendingEl = null;
+function saveField(el){
+  Store.commit("manager", "Edited the plan", s => {
+    if (el.dataset.field) s.plan[el.dataset.field] = el.value;
+    else if (el.dataset.list) s.plan[el.dataset.list][+el.dataset.i] = el.value;
+    else if (s.plan.colleagues[+el.dataset.colwhy]) s.plan.colleagues[+el.dataset.colwhy].why = el.value;
+  });
+}
+document.addEventListener("input", e => {
+  const el = e.target;
+  if (el.id === "q") { UI.set("q", el.value); applySearch(); return; }
+  if (!(el.dataset.field || el.dataset.list || el.dataset.colwhy != null)) return;
+  clearTimeout(timer); pendingEl = el;
+  timer = setTimeout(() => { timer = null; pendingEl = null; saveField(el); }, 250);
+});
+// Save a pending edit at once, before sharing or previewing
+function flush(){ if (timer && pendingEl) { clearTimeout(timer); timer = null; const el = pendingEl; pendingEl = null; saveField(el); } }
 
 // ---------- actions ----------
-const commit = (label, fn) => Store.commit("manager", label, fn);
-function act(a, el){
-  const [k, x, y] = a.split(":"), s0 = Store.get();
-  const before = managerToday(s0, UI.get("skip"));
-  if (k === "view") { UI.set("view", x); UI.set("agenda", null); render(); focusMain(); return; }
-  if (k === "done") { const t = MGR_TASKS.find(z => z.id === x); commit("Marked done: " + t.t, s => s.mgrDone[x] = s.day); afterDone(t.t, before); return; }
-  if (k === "undo") { const t = MGR_TASKS.find(z => z.id === x); commit("Marked not done: " + t.t, s => delete s.mgrDone[x]); announce("Marked not done."); render(); return; }
-  if (k === "skip") { UI.set("skip", UI.get("skip").concat(x)); render(); focusNext(); announce("Set aside for now."); return; }
-  if (k === "unskip") { UI.set("skip", []); render(); focusNext(); return; }
-  if (k === "agenda") { UI.set("agenda", UI.get("agenda") === x ? null : x); render(); const ag = document.getElementById("agenda"); if (ag) ag.querySelector("h3").setAttribute("tabindex","-1"), ag.querySelector("h3").focus(); return; }
-  if (k === "copy") { copyText(agendaText(Store.get(), CONVERSATIONS.find(c => c.id === x))); toast("Agenda copied."); return; }
-  if (k === "held") { const c = CONVERSATIONS.find(z => z.id === x); commit("Held: " + c.title, s => { s.conv[x] = Object.assign({}, s.conv[x], {held:s.day}); }); UI.set("agenda", null); afterDone(c.title, before); return; }
-  if (k === "draft") { commit("Drafted welcome note", s => s.plan.welcome = welcomeDraft(H.first, H.team)); render(); document.getElementById("welcome").focus(); return; }
-  if (k === "sug") { commit("Added suggestion", s => s.plan[x].push(el.dataset.val)); render(); focusAfter(`[data-list="${x}"]`); return; }
-  if (k === "add") { commit("Added row", s => s.plan[x].push("")); render(); const ins = document.querySelectorAll(`[data-list="${x}"]`); ins[ins.length - 1].focus(); return; }
-  if (k === "del") { commit("Removed row", s => s.plan[x].splice(+y, 1)); render(); return; }
-  if (k === "buddy") { commit("Picked buddy", s => s.plan.buddy = el.dataset.val); render(); return; }
-  if (k === "col") { const c = SUGGEST.colleagues.find(z => z[0] === el.dataset.val); commit("Added colleague", s => s.plan.colleagues.push({name:c[0], role:c[1], why:c[2]})); render(); return; }
-  if (k === "addcol") { commit("Added colleague row", s => s.plan.colleagues.push({name:"", role:"", why:""})); render(); const ins = document.querySelectorAll('[data-col="name"]'); ins[ins.length - 1].focus(); return; }
-  if (k === "delcol") { commit("Removed colleague", s => s.plan.colleagues.splice(+x, 1)); render(); return; }
-  if (k === "send") { const first = s0.plan.status !== "sent"; commit(first ? "Sent plan" : "Sent plan update", s => { s.plan.status = "sent"; s.plan.version += 1; if (first) s.plan.sentDay = s.day; s.plan.updatedDay = s.day; }); UI.set("view", "today"); render(); toast(first ? `Sent. ${H.first} can see the plan now.` : `Update sent to ${H.first}.`); focusNext(); return; }
-  if (demoAction(k, x)) { UI.set("skip", []); UI.set("agenda", null); render(); return; }
+function act(action, el){
+  const i = action.indexOf(":"), k = i < 0 ? action : action.slice(0, i), x = i < 0 ? "" : action.slice(i + 1);
+  flush();
+  if (demoAction(k, x)) { render(); return; }
+  const day = Store.get().day;
+  const C = (label, fn) => Store.commit("manager", label, fn);
+  switch (k) {
+    case "demo": UI.set("demo", !UI.get("demo")); render('[data-action="demo"]'); return;
+    case "all": view = "all"; if (location.hash !== "#all") history.replaceState(null, "", "#all"); render("#page-title"); return;
+    case "home": view = "home"; history.replaceState(null, "", location.pathname); render("#page-title"); return;
+    case "sec": setOpen(x, !isOpen(x)); render(`[data-action="sec:${x}"]`); return;
+    case "row": setRow(x, !rowOpen(x)); render(`[data-action="row:${x}"]`); return;
+    case "continue": return goNext();
+    case "week": UI.set("week", !UI.get("week")); render(UI.get("week") ? "#week-h" : "#cta"); return;
+    case "preview": flush(); openPreview(el); return;
+    case "closepreview": closePreview(); return;
+    case "done": { flush(); const t = mtask(x); setRow(x, false); C("Marked done: " + t.t, s => { s.mgrDone[x] = s.day; }); afterStep(`Done: ${shortOf(x)}.`); return; }
+    case "undo": C("Undid: " + mtask(x).t, s => { delete s.mgrDone[x]; }); render(`[data-action="row:${x}"]`); toast(`Marked as not done: ${shortOf(x)}.`); return;
+    case "held": { const t = MGR_TASKS.find(m => m.kind === "conv:" + x); setRow(t.id, false); C("Held: " + x, s => { s.conv[x] = {held:s.day}; }); afterStep(`Marked as held: ${shortOf(t.id)}.`); return; }
+    case "add": C("Added a line", s => { if (s.plan[x].length < 3) s.plan[x].push(""); }); render(`#f-${x}-${Store.get().plan[x].length - 1}`); return;
+    case "usesug": C("Used the suggested contribution", s => { s.plan.contribution = CONTRIB_SUGGESTION; }); render("#f-contribution"); return;
+    case "share": flush(); C("Shared the plan", s => { s.plan.status = "shared"; s.plan.sharedDay = s.day; }); afterStep(`Shared with ${H.first}. Your changes show on her page right away.`); return;
+    case "buddy": { const b = SUGGEST.buddies[+x]; C("Confirmed a buddy", s => { s.plan.buddy = b[0]; s.plan.buddyDay = s.day; }); afterStep(`${b[0]} is ${H.first}’s buddy.`); return; }
+    case "buddyother": { const v = (document.getElementById("f-buddy") || {}).value || ""; if (!v.trim()) { toast("Type a name first."); focusEl("#f-buddy"); return; }
+      C("Confirmed a buddy", s => { s.plan.buddy = v.trim(); s.plan.buddyDay = s.day; }); afterStep(`${v.trim()} is ${H.first}’s buddy.`); return; }
+    case "buddyclear": C("Cleared the buddy", s => { s.plan.buddy = ""; s.plan.buddyDay = null; }); render("#buddy-choices button"); return;
+    case "col": { const c = SUGGEST.colleagues.find(y => y[0] === x); C("Added a colleague", s => { if (s.plan.colleagues.length < 3) s.plan.colleagues.push({name:c[0], role:c[1], why:c[2]}); });
+      const n = Store.get().plan.colleagues.length; if (n === 2) afterStep(`Added ${c[0]}.`); else { render(n < 3 ? "#col-sugs button" : `#f-why-${n - 1}`); toast(`Added ${c[0]}.`); } return; }
+    case "delcol": { const name = Store.get().plan.colleagues[+x].name; C("Removed a colleague", s => { s.plan.colleagues.splice(+x, 1); }); render("#col-sugs button"); toast(`Removed ${name}.`); return; }
+    case "book": C("Welcome 1:1 on the calendar", s => { s.plan.welcomeBookedDay = s.day; }); afterStep("Welcome 1:1 marked as on both calendars."); return;
+    case "seen": C("Saw the blocker", s => { const b = openBlocker(s); if (b) b.mgrSeenDay = s.day; }); render("#notice-h"); toast(`${H.first} can see that you’re on it.`); return;
+  }
 }
-function afterDone(what, before){
-  render();
-  const n = managerToday(Store.get(), UI.get("skip"));
-  toast(`Done: ${what}.` + (n.type !== "none" ? ` Next: ${n.title}.` : ""));
-  focusNext();
+// After a step: say what happened and what's next, and put focus back on the one main button
+function afterStep(msg){
+  const s = Store.get();
+  const n = s.day < 1 ? nextPrep(s) : nextMgrTask(s);
+  render("#cta");
+  toast(n ? `${msg} Next: ${s.day < 1 ? prepLabel(n) : shortOf(n.id)}.` : `${msg} ${s.day < 1 ? `Everything is ready for ${H.first}.` : "You’re all set for now."}`);
 }
-const focusNext = () => { const h = document.getElementById("next-title"); if (h) h.focus(); };
-function focusAfter(sel){ const ins = document.querySelectorAll(sel); if (ins.length) ins[ins.length - 1].focus(); }
-
-document.addEventListener("click", e => { const b = e.target.closest("[data-action]"); if (!b || b.getAttribute("aria-disabled") === "true") return; e.preventDefault(); act(b.dataset.action, b); });
-// Typing saves after a short pause and updates the preview without re-rendering the form
-document.addEventListener("input", e => {
-  const el = e.target, D = el.dataset;
-  if (!(D.field || D.list || D.col)) return;
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    commit("Edited plan", s => { if (D.field) s.plan[D.field] = el.value; else if (D.list) s.plan[D.list][+D.i] = el.value; else s.plan.colleagues[+D.i][D.col] = el.value; });
-    const pv = document.getElementById("preview"); if (pv) pv.innerHTML = planPreview(Store.get());
-  }, 250);
-});
-Store.subscribe(() => { if (!isTyping()) render(); else pendingRender = true; });
-document.addEventListener("focusout", () => { if (pendingRender) { pendingRender = false; setTimeout(render, 0); } });
-let pendingRender = false;
-render();
+function goNext(){
+  const s = Store.get();
+  if (s.day < 1) {
+    const n = nextPrep(s); if (!n) return;
+    setOpen(n.sec, true);
+    if (n.sec === "ready") { setRow(n.id, true); render(`[data-action="row:${n.id}"]`); }
+    else if (n.id === "plan") render("#f-welcome");
+    else if (n.id === "buddy") render("#buddy-choices button");
+    else if (n.id === "colleagues") render("#col-sugs button");
+    else render('[data-action="book"]');
+    announce(`Next: ${prepLabel(n)}.`);
+  } else {
+    const n = nextMgrTask(s); if (!n) return;
+    setOpen(n.sec, true); setRow(n.id, true); render(`[data-action="row:${n.id}"]`); announce(`Next: ${shortOf(n.id)}.`);
+  }
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-action]"); if (!b || b.disabled) return; e.preventDefault(); act(b.dataset.action, b); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && UI.get("preview")) closePreview(); });
+applyTheme(); render();
 </script>
 </body>
 </html>

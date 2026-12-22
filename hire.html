@@ -3,67 +3,71 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Greenlight · New hire · V6.1</title>
-<link rel="stylesheet" href="css/app.css">
+<title>Welcome, Maya · Greenlight</title>
+<link rel="stylesheet" href="css/v7.css">
 </head>
-<body>
+<body class="page-hire hire-surface">
 <a class="skip" href="#app">Skip to main content</a>
-<div class="proto" role="note">Prototype V6.1 · Fictional people and dates · Nothing is sent or connected to Netflix systems</div>
-<header>
-  <div class="wrap bar">
-    <div class="brand" id="brand"></div>
-    <span class="who" id="who"></span>
-    <div class="spacer"></div>
-    <a class="pill" id="otherPage" href="manager.html" target="_blank" rel="noopener"></a>
-  </div>
-</header>
-<div class="demo" aria-label="Demo controls" role="region"><div class="wrap" id="demo"></div></div>
-<main class="wrap" id="app" tabindex="-1"></main>
-<div id="live" aria-live="polite" style="position:absolute;left:-9999px"></div>
-<div id="toast" class="toast" hidden></div>
-<footer><div class="wrap" id="foot"></div></footer>
+<header class="top"><div class="col"><span class="brand">Greenlight</span><span class="for" id="for"></span></div></header>
+<main id="app" class="col" tabindex="-1"></main>
+<footer class="col foot">
+  <p class="fine">Prototype · fictional people and dates · saved only in this browser</p>
+  <div id="demo" class="demo"></div>
+</footer>
+<div id="live" class="sr" aria-live="polite"></div>
+<div id="toast" class="toast" aria-hidden="true" hidden></div>
 <script src="js/content.js"></script>
 <script src="js/store.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/views.js"></script>
 <script>
 "use strict";
-/* Interim new hire page: reads the shared plan and checklist so the two pages connect.
-   The full redesign of this page is the next step in V6.1. */
-const H = PEOPLE.hire, M = PEOPLE.manager;
-function render(){
+const UI = uiState("hire", {blockForm:null, demo:false});
+let view = location.hash === "#plan" ? "plan" : "home", pendingRender = false;
+
+function render(focusSel){
   const s = Store.get();
-  applyTheme();
-  document.getElementById("brand").innerHTML = esc(PRODUCT.toUpperCase()) + "<small>Onboarding</small>";
-  document.getElementById("who").textContent = `New hire · ${H.first} ${H.last}`;
-  document.getElementById("otherPage").textContent = `Open ${M.first}'s view ↗`;
-  document.getElementById("demo").innerHTML = demoBar();
-  document.getElementById("foot").innerHTML = footNote();
-  const app = document.getElementById("app");
-  if (s.plan.status !== "sent") {
-    app.innerHTML = `<div class="interim">Interim new hire view. The redesign is the next step.</div>
-      <p class="greet">${esc(fmtLong(s.day))}</p><h1>Welcome to Netflix, ${esc(H.first)}.</h1>
-      <p class="lede">${esc(M.first)} is getting your onboarding plan ready. It will show up here.</p>`;
-    return;
-  }
-  if (s.plan.viewedDay == null) { Store.commit("hire", "Opened the plan", x => { x.plan.viewedDay = x.day; }); return; }
-  const stages = STAGES.filter(st => st.id !== "prehire");
-  app.innerHTML = `<div class="interim">Interim new hire view. The redesign is the next step.</div>
-    <p class="greet">${esc(fmtLong(s.day))}</p><h1>Welcome to Netflix, ${esc(H.first)}.</h1>
-    <div class="editor" style="margin-top:16px"><div>
-      ${stages.map(st => { const list = HIRE_TASKS.filter(t => t.st === st.id && applies(t)), pr = progress(s, "hire", st.id);
-        return `<div class="sec-h"><h2>${esc(st.label)}</h2><span class="meta">${pr.done} of ${pr.total} done</span></div><div class="card">${list.map(t => taskRow(s, t, "hire")).join("")}</div>`; }).join("")}
-    </div><aside class="preview"><div class="phone">${planPreview(s)}</div></aside></div>`;
+  document.getElementById("for").textContent = `For ${H.first} ${H.last}`;
+  document.title = view === "plan" ? "Your full onboarding plan · Greenlight" : `Welcome, ${H.first} · Greenlight`;
+  document.getElementById("app").innerHTML = view === "plan" ? hireFull(s) : hireHome(s, {ui:UI});
+  document.getElementById("demo").innerHTML = demoPanel("hire", UI.get("demo"));
+  if (focusSel) focusEl(focusSel);
 }
-document.addEventListener("click", e => {
-  const b = e.target.closest("[data-action]"); if (!b) return; e.preventDefault();
-  const [k, x] = b.dataset.action.split(":");
-  if (k === "done") Store.commit("hire", "Done: " + x, s => s.hireDone[x] = s.day);
-  else if (k === "undo") Store.commit("hire", "Not done: " + x, s => delete s.hireDone[x]);
-  else if (!demoAction(k, x)) return;
-  render();
+Store.subscribe(() => { if (isTyping()) { pendingRender = true; return; } render(); });
+document.addEventListener("focusout", () => setTimeout(() => { if (pendingRender && !isTyping()) { pendingRender = false; render(); } }, 0));
+window.addEventListener("hashchange", () => { const v = location.hash === "#plan" ? "plan" : "home"; if (v !== view) { view = v; render("#page-title"); } });
+
+function nextLine(){ const f = hireFocus(Store.get()); return f.start ? ` Next: ${(HIRE_CARD[f.start.id] || {}).short || f.start.t}.` : " You’re all caught up."; }
+function act(action){
+  const i = action.indexOf(":"), k = i < 0 ? action : action.slice(0, i), x = i < 0 ? "" : action.slice(i + 1);
+  if (demoAction(k, x)) { UI.set("blockForm", null); render(); return; }
+  const C = (label, fn) => Store.commit("hire", label, fn);
+  const short = id => (HIRE_CARD[id] || {}).short || htask(id).t;
+  switch (k) {
+    case "demo": UI.set("demo", !UI.get("demo")); render('[data-action="demo"]'); return;
+    case "full": view = "plan"; history.replaceState(null, "", "#plan"); render("#page-title"); return;
+    case "home": view = "home"; history.replaceState(null, "", location.pathname); render("#page-title"); return;
+    case "done": C("Marked done: " + htask(x).t, s => { s.hireDone[x] = s.day; }); render(view === "home" ? "#h-start" : `[data-action="undo:${x}"]`); toast(`Marked done by you: ${short(x)}.` + (view === "home" ? nextLine() : "")); return;
+    case "undo": C("Undid: " + htask(x).t, s => { delete s.hireDone[x]; }); render(`[data-action="done:${x}"]`); toast(`Marked as not done: ${short(x)}.`); return;
+    case "met": C("Met the buddy", s => { s.buddyMet = s.day; }); render(view === "home" ? "#h-start" : null); toast(`Glad you met ${Store.get().plan.buddy || "your buddy"}.` + nextLine()); return;
+    case "stuck": UI.set("blockForm", x); render(".blockform input"); return;
+    case "cancelblock": UI.set("blockForm", null); render(`[data-action="stuck:h-account"]`); return;
+    case "contacted": C("Contacted N-Tech", s => { const b = openBlocker(s); if (b) b.contactedDay = s.day; }); render("#h-start"); toast("Noted. The follow-up stays open until it’s working."); return;
+    case "resolved": { const b = openBlocker(Store.get()); if (!b) return;
+      C("Blocker resolved", s => { const y = openBlocker(s); y.status = "resolved"; y.resolvedDay = s.day; s.hireDone[y.task] = s.day; });
+      UI.set("blockForm", null); render("#h-start"); toast(`Glad it’s working. Marked done by you: ${short(b.task)}.` + nextLine()); return; }
+  }
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-action]"); if (!b || b.disabled) return; e.preventDefault(); act(b.dataset.action); });
+document.addEventListener("submit", e => {
+  const f = e.target; if (f.dataset.form !== "block") return; e.preventDefault();
+  const reason = +((f.querySelector('input[name="reason"]:checked') || {}).value || 0), note = (f.querySelector("#b-note") || {}).value || "";
+  Store.commit("hire", "Marked blocked: " + htask(f.dataset.task).t, s => {
+    s.blockers.push({id:"b" + (s.rev + 1), task:f.dataset.task, reason, note:note.trim(), day:s.day, status:"open", contactedDay:null, mgrSeenDay:null, resolvedDay:null});
+  });
+  UI.set("blockForm", null); render("#h-start");
+  toast(`Marked as blocked. ${M.first} can see that your setup is blocked, not your note.`);
 });
-Store.subscribe(render);
-render();
+applyTheme(); render();
 </script>
 </body>
 </html>

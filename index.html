@@ -3,28 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Greenlight · V6.1 working copy</title>
-<link rel="stylesheet" href="css/app.css">
-<style>
-.duo{display:grid;grid-template-columns:3fr 2fr;gap:12px;height:80vh}
-.duo iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:var(--radius);background:#000}
-.lab{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin-bottom:4px}
-@media (max-width:1000px){.duo{grid-template-columns:1fr;height:auto}.duo iframe{height:80vh}}
-</style>
+<title>Greenlight V7 · Choose a view</title>
+<link rel="stylesheet" href="css/v7.css">
 </head>
-<body>
-<div class="proto" role="note">Prototype V6.1 working copy · Fictional people and dates · Nothing is sent</div>
-<main class="wrap">
-  <div class="kicker" id="k"></div>
-  <h1>The hiring manager and the new hire, on one plan</h1>
-  <p class="lede">The manager's Today page shows one next step at a time. The plan the manager writes appears on the new hire's page. Use the demo bar to switch scenarios.</p>
-  <p><a class="pill" href="manager.html" target="_blank" rel="noopener">Hiring manager ↗</a> <a class="pill" href="hire.html" target="_blank" rel="noopener">New hire ↗</a></p>
-  <div class="duo">
-    <div><div class="lab">Hiring manager · Jordan</div><iframe src="manager.html" title="Hiring manager page"></iframe></div>
-    <div><div class="lab">New hire · Maya</div><iframe src="hire.html" title="New hire page"></iframe></div>
+<body class="page-start">
+<main id="app" class="col start-page">
+  <p class="kicker">Greenlight · V7 prototype</p>
+  <h1>Who are you today?</h1>
+  <p class="lede">A calmer start at Netflix, for the person joining and the person welcoming them.</p>
+  <div class="doors">
+    <a class="door" href="manager.html"><strong>I’m Jordan, the hiring manager</strong><span>Get Maya ready for Day One.</span></a>
+    <a class="door" href="hire.html"><strong>I’m Maya, the new hire</strong><span>See what matters now, and who’s ready for you.</span></a>
   </div>
+  <p class="meta">Open both pages in separate tabs, side by side, to see them stay in step. Everything saves only in this browser. People and dates are fictional, and nothing is sent to anyone.</p>
 </main>
-<script src="js/content.js"></script>
-<script>document.getElementById("k").textContent = PRODUCT + " · V6.1 working copy";</script>
+<script src="js/content.js"></script><script src="js/store.js"></script><script src="js/views.js"></script>
+<script>applyTheme();</script>
 </body>
 </html>
